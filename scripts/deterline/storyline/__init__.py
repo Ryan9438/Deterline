@@ -616,6 +616,63 @@ if ({int(idx)} < 0 || {int(idx)} >= Data.Rooms.Count) {{
     return None
 
 
+def _room_geometry(game_file: Path, idx: int) -> dict | None:
+    """只读 CSX 探针：房间实例几何（17 号 B01 可走性；2026-11-28 窗口）。
+
+    返回 {"size": (W,H), "instances": [{"object","x","y","w","h","ox",
+    "oy","sx","sy"}]}；无 sprite 的实例 w/h=0（几何层按点近似）。
+    """
+    from .. import utmt
+    csx = f'''
+if ({int(idx)} < 0 || {int(idx)} >= Data.Rooms.Count) {{
+    ScriptMessage("GEOM:NOT_FOUND");
+}} else {{
+    var room = Data.Rooms[{int(idx)}];
+    ScriptMessage("GEOM:" + room.Width + "x" + room.Height);
+    foreach (var go in room.GameObjects) {{
+        var od = go.ObjectDefinition;
+        string on = (od == null || od.Name == null) ? "" : od.Name.Content;
+        int w = 0; int h = 0; int ox = 0; int oy = 0;
+        try {{
+            if (od != null && od.Sprite != null) {{
+                w = (int)od.Sprite.Width; h = (int)od.Sprite.Height;
+                ox = (int)od.Sprite.OriginX; oy = (int)od.Sprite.OriginY;
+            }}
+        }} catch (Exception ex) {{ }}
+        ScriptMessage("INST:" + on + ":" + go.X + ":" + go.Y + ":"
+                      + w + ":" + h + ":" + ox + ":" + oy + ":"
+                      + go.ScaleX + ":" + go.ScaleY);
+    }}
+}}
+'''
+    out = utmt._run_utmt(csx, game_file, save=False)
+    size = None
+    instances = []
+    for line in utmt._parse_msg(out):
+        if line.startswith("GEOM:"):
+            val = line[len("GEOM:"):]
+            if val == "NOT_FOUND":
+                return None
+            w, _, h = val.partition("x")
+            size = (int(w), int(h))
+        elif line.startswith("INST:"):
+            parts = line[len("INST:"):].split(":")
+            if len(parts) < 9:
+                continue
+            try:
+                instances.append({
+                    "object": parts[0], "x": int(parts[1]), "y": int(parts[2]),
+                    "w": int(parts[3]), "h": int(parts[4]),
+                    "ox": int(parts[5]), "oy": int(parts[6]),
+                    "sx": float(parts[7]), "sy": float(parts[8]),
+                })
+            except ValueError:
+                continue
+    if size is None:
+        return None
+    return {"size": size, "instances": instances}
+
+
 def build_plan(defn: dict, game_file: Path) -> dict:
     """只读计划（零写盘）：房间/对象解析 + goto 预解析 + 期望资源集 +
     诊断。解析失败（错房/歧义/缺对象）在写目标前拒绝（12 §C2 验收）。

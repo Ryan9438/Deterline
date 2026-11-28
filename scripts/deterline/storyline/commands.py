@@ -322,6 +322,90 @@ def cmd_storyline_plan(game_file: Path, defn_path: str, json_out: bool = False) 
     return 0
 
 
+def cmd_storyline_geometry(game_file: Path, defn_path: str,
+                           json_out: bool = False) -> int:
+    """只读可走性诊断（17 号 B01；2026-11-28 实机门不可达的静态闸门）。
+
+    对每个房间：实例几何探针 → 固体 bbox 膨胀玩家半径 → 从入房 spawn BFS
+    → 门（触发半径 80）/ NPC（range）是否有可达自由格。只读；不写计划/
+    工作区。exit 1 = 有 unreachable/on_solid 目标（unmodeled 不算失败）。
+    """
+    try:
+        defn = _pkg().load_definition(Path(defn_path))
+        if defn.get("_version") != "v2":
+            raise _pkg().StorylineError(
+                "storyline-geometry 只支持 v2 定义（v1 无 doors/npcs 图）")
+        plan = _pkg().build_plan(defn, Path(game_file))
+        from . import geometry
+        alias_by_idx = {r["idx"]: a for a, r in plan["rooms"].items()}
+        doors = plan.get("doors") or {}
+        npcs = plan.get("npcs") or {}
+        report = {
+            "schema": "deterline.storyline-geometry/v1",
+            "patch_id": plan["patch_id"],
+            "defn_sha256": plan.get("defn_sha256"),
+            "rooms": {}, "findings": [],
+        }
+        for alias in sorted(plan["rooms"]):
+            r = plan["rooms"][alias]
+            geo = _pkg()._room_geometry(Path(game_file), r["idx"])
+            entry = {"room": r["name"], "idx": r["idx"], "targets": []}
+            report["rooms"][alias] = entry
+            if geo is None:
+                entry["status"] = "probe-failed"
+                report["findings"].append(
+                    f"rooms.{alias}: 几何探针失败（房间 {r['name']}）")
+                continue
+            insts = [geometry.Instance(**i) for i in geo["instances"]]
+            starts = [(d["spawn_x"], d["spawn_y"]) for d in doors.values()
+                      if alias_by_idx.get(d["to"]["idx"]) == alias]
+            targets = []
+            for did, d in sorted(doors.items()):
+                if alias_by_idx.get(d["from"]["idx"]) == alias:
+                    targets.append(geometry.Target(
+                        "door", did, d["x"], d["y"],
+                        geometry.DEFAULT_DOOR_RANGE))
+            for nid, n in sorted(npcs.items()):
+                if n["room"] == alias:
+                    targets.append(geometry.Target(
+                        "npc", nid, n["x"], n["y"], int(n.get("range", 50))))
+            res = geometry.analyze_geometry(
+                tuple(geo["size"]), insts, targets, starts)
+            entry.update(res)
+            if res["unmodeled_reason"]:
+                entry["status"] = "unmodeled"
+                continue
+            entry["status"] = "ok"
+            for t in res["targets"]:
+                if t["status"] in ("unreachable", "on_solid"):
+                    entry["status"] = "fail"
+                    report["findings"].append(
+                        f"rooms.{alias}.{t['kind']}.{t['ref']}: "
+                        f"{t['status']}（{t['detail']}）")
+        if json_out:
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        else:
+            print(f"--- storyline-geometry（{report['patch_id']}） ---")
+            for alias in sorted(report["rooms"]):
+                e = report["rooms"][alias]
+                print(f"  房间 {alias}: {e['room']} idx {e['idx']} "
+                      f"[{e.get('status')}]")
+                if e.get("unmodeled_reason"):
+                    print(f"    ⏳ 未建模: {e['unmodeled_reason']}")
+                for t in e.get("targets", []):
+                    print(f"    {t['kind']} {t['ref']} @({t['x']},{t['y']})"
+                          f" r={t['radius']}: {t['status']}"
+                          f"（{t['detail']}）")
+            for f in report["findings"]:
+                print(f"  ✗ {f}")
+            if not report["findings"]:
+                print("  ✓ 无可达性失败（unmodeled 不计）")
+        return 1 if report["findings"] else 0
+    except (errors.DeterlineError, OSError, ValueError) as exc:
+        print(f"✗ storyline-geometry 拒绝: {exc}", file=sys.stderr)
+        return 1
+
+
 def _parse_diff_categories(diff_output: str) -> dict:
     """解析 O7 --detail 输出（R14 P1-1 对齐真实形态）。
 

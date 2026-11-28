@@ -17,6 +17,16 @@ def _storyline_plan_data_win(args, parser, game_file):
         sys.exit(rc)   # R13 P1-1：CLI 层退出码保真（拒绝≠成功）
 
 
+def _storyline_geometry_data_win(args, parser, game_file):
+    # 17 号 B01：只读可走性诊断（门/NPC 是否落在可达地面）
+    if args.value is None:
+        parser.error("storyline-geometry 需要 --value (定义 YAML 路径)")
+    rc = storyline.cmd_storyline_geometry(
+        game_file, args.value, json_out=args.json)
+    if rc:
+        sys.exit(rc)
+
+
 def _storyline_build_any(args, parser, target):
     # any 路由（对齐 recovery 执行入口）：自解析游戏文件 + 自管 game_edit
     # 上下文——产物指纹/O7 差异必须在上下文**退出**（批量提交落盘）之后读取，
@@ -959,6 +969,7 @@ COMMANDS = {
     "recovery-clean": {"any": _recovery_clean},
     "md5": {"any": _md5},
     "storyline-plan": {"data_win": _storyline_plan_data_win},
+    "storyline-geometry": {"data_win": _storyline_geometry_data_win},
     "storyline-build": {"any": _storyline_build_any},
     "storyline-apply": {"any": _storyline_apply_any},
     "storyline-undo": {"any": _storyline_undo_any},
