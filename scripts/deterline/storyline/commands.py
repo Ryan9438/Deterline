@@ -751,11 +751,16 @@ def _correlate_ops(plan: dict, op_evidence: list[dict],
             ev["o7_code"] = sorted(
                 nm for nm in code_names
                 if nm.startswith(f"gml_Object_{op['object']}_"))
+            ev["declared"] = {"once": n.get("once"),
+                              "range": n.get("range"),
+                              "choice": n.get("choice")}
         else:
             ev["o7_code"] = sorted(
                 nm for nm in code_names
                 if nm.startswith("gml_Object_obj_deterline_door_")
                 or nm == "gml_Script_deterline_door_back")
+            ev["declared"] = {"spawn_x": d.get("spawn_x"),
+                              "spawn_y": d.get("spawn_y")}
         out.append(ev)
     return out
 
@@ -1248,22 +1253,27 @@ def _build_v2(defn: dict, plan: dict, game_file: Path, workspace: str,
                 "carrier": defn.get("flag_id"),
                 "persistence": defn["states"]["persistence"],
                 "ops": flag_writes,
-                "scope_note": "会话级运行时载体（不入存档）；仅 talk npc "
-                              "无条件写（2026-11-07 矩阵口径）；**写入不受 "
+                "scope_note": "会话级运行时载体（**写入 file0/9，scr_load "
+                              "读档时清零**——写入会进存档、跨读档不保留）；"
+                              "仅 talk npc 无条件写（2026-11-07 矩阵口径）；**写入不受 "
                               "require 守卫门控**——乱序触发即写 code，与模型"
                               "轨迹分叉（守卫需条件读取=死形族，本候选不实现；"
                               "R-161720 P2 登记，待验卡含乱序对照）；选择答案"
-                              "分派在 dialoguer 内部不可接线（登记）；候选形态"
-                              "待实机复验——待验卡见 16 实录包 18",
+                              "分派在 dialoguer 内部不可接线（登记）；载体白名单"
+                              "361/362，2026-11-28 实机窗口已验（BEFORE=0→"
+                              "AFTER=4/同会话 4→4/新进程 0）",
             }} if flag_write else {}),
             **({"view_track": {
                 "enabled": True,
                 "ops": [o["ref"] for o in plan["ops"] if o["op"] == "npc"],
                 "scope_note": "滚屏候选方向 B（文字/红心与框同视图参考）：触发时"
                               "自校准捕获（deterline_wy/wy0）+ 逐帧跟踪；红心 = "
-                              "view+55（choicer.Create_0 210−155 字节推导）；"
-                              "单轴纵滚房间、同房单 npc 限定；候选形态待实机"
-                              "复验——待验卡见 16 实录包 19/20",
+                              "view+55+155*(d!=0)（d=dialoguer.side：顶框 55/"
+                              "底框 210；原生 choicer 条件为 d==0 或 player.y>"
+                              "view+130；d==-1 / room_fire_operatest 边界不在本"
+                              "工具生成形态——登记）；单轴纵滚房间、同房单 npc "
+                              "限定；2026-11-28 实机窗口四场景已验（截图/观察"
+                              "分列见 18 实录）",
             }} if view_track else {})}
         transactions._write_json_atomic(  # noqa: SLF001 原子写复用
             _pkg().receipt_path(game_file, defn["patch_id"]).with_name(
@@ -1277,11 +1287,12 @@ def _build_v2(defn: dict, plan: dict, game_file: Path, workspace: str,
             print(f"  op 证据: {len(op_evidence)} 项（npc {sum(1 for o in op_evidence if o['op'] == 'npc')} / door {sum(1 for o in op_evidence if o['op'] == 'door')}）")
             if flag_write:
                 print(f"  flag 接线（候选，默认禁用）: flag[{defn.get('flag_id')}] "
-                      f"{len(flag_writes)} 处 talk 触发写入——待实机复验")
+                      f"{len(flag_writes)} 处 talk 触发写入——实机已验"
+                      "（361 载体；读档清零）")
             if view_track:
                 print("  滚屏候选（--view-track）: 文字/红心与框同视图参考"
-                      "（自校准捕获+逐帧跟踪）——单轴纵滚/同房单 npc 限定，"
-                      "待实机复验")
+                      "（自校准捕获+逐帧跟踪；红心 d 感知）——"
+                      "单轴纵滚/同房单 npc 限定，实机四场景已验")
             print(f"  声明差异: {cats}")
             for d in receipt["diagnostics"]:
                 print(f"  ℹ️  {d}")

@@ -36,8 +36,9 @@ storyline-build   --value a.yaml --value2 b.yaml --workspace combo_ws --dir /pat
 
 基线 = 主样例计划（语义指纹 `e79c88ff…`，7 op）。三例均在真实基线副本上实测：
 
-1. **替换文本**：把 requester 的 prompt 里"回信"改成"急信"。
-   预期：`storyline-plan --json` 的 `semantic_sha256` 变化（实测 `c237faae…`），
+1. **替换文本**：把 requester 的 prompt 里"回信"改成"急信"（只改这一处；
+   不要动 receiver 的 prompt）。
+   预期：`storyline-plan --json` 的 `semantic_sha256` 变化（实测 `2813f36a…`），
    `ops` 执行序不变。构建产物差异 = STR 内容变化（O7 strings 里的一处 change）。
 2. **换入同类房间**：把 `rooms.pickup: room_ruins2` 改成 `room_ruins3`。
    预期：plan 的 `rooms.pickup.name` 变为 `room_ruins3`（实测通过，该房存在），

@@ -338,7 +338,7 @@ def _validate_states(doc: dict, npcs: dict) -> dict:
       运行期按当前态路由——否则重排会改变分派结果）。
     - code（旗标编码 0-999）须随顶层 flag_id 声明且互异：persistence=flag
       下 = 存档投影编码（全覆盖）；session 下 = 运行时载体编码（包 18
-      候选接线，默认禁用；不入存档）。
+      候选接线，默认禁用；写入 file0/9、scr_load 读档清零）。
     - 映射声明序不进语义（canonical 按 id 排序入指纹——重排不变指纹，
       R-0610 P2-1 同口径）。
     """
@@ -465,7 +465,7 @@ def _validate_states(doc: dict, npcs: dict) -> dict:
                     "同触发键的多状态分派要求 require 互异")
     # code 通用规则（包 18 修订）：任一持久形态均可声明——persistence=flag
     # 下为存档投影编码（全覆盖）；session 下为运行时载体编码（触发写
-    # flag_id 槽，不入存档——候选接线默认禁用）。都要求 flag_id 声明 +
+    # flag_id 槽，写入 file0/9、scr_load 读档清零——候选默认禁用）。都要求 flag_id 声明 +
     # 编码互异（回读歧义拒绝）。
     coded = [s for s in ids if "code" in state_map[s]]
     if coded and not doc.get("flag_id"):
@@ -999,7 +999,7 @@ def build_plan_v2(defn: dict, game_file: Path) -> dict:
                 "codes": {sid: smap[sid]["code"] for sid in sorted(smap)
                           if "code" in smap[sid]},
                 "scope": ("save（包 17 投影）" if states_def["persistence"] == "flag"
-                          else "runtime-carrier（包 18 候选，默认禁用；不入存档）")}
+                          else "runtime-carrier（包 18 候选，默认禁用；写入 file0/9、读档清零）")}
     # 图诊断（包 09）：从首 npc 房间做可达性遍历（栈式 DFS——queue.pop()；
     # R-0610 P3-1 订正命名）；不可达/死路为诊断（非硬错误）
     diag: list[str] = []
@@ -1075,22 +1075,34 @@ def build_plan_v2(defn: dict, game_file: Path) -> dict:
         fid = defn["flag_id"]
         from . import projection as _projection
         occ = _projection.check_flag_occupancy(fid)
-        plan["flag"]["occupancy"] = {
-            "scripts": occ,
-            "persisted": 500 <= fid <= _projection.PERSISTED_FLAG_MAX,
-            "note": (f"flag {fid} 被游戏代码引用（占用普查，包 17）"
-                     if occ else
-                     (f"flag {fid} 无静态引用（513-999 空带；本基线普查）"
-                      if fid > _projection.PERSISTED_FLAG_MAX else
-                      f"flag {fid} 无静态引用（本基线普查；持久区空槽 = "
-                      "异常，请复核占用表）")),
-        }
-        if occ:
-            diag.append(f"flag {fid} 被游戏代码占用: {occ[:4]}——接线前请换旗标"
-                        "（普查详情见 16 实录包 17）")
-        elif fid > _projection.PERSISTED_FLAG_MAX:
-            diag.append(f"flag {fid} 为运行时旗标（不入存档）——仅支持 "
-                        "session 级状态，persistence=flag 不可用（包 17）")
+        if fid in _projection.SESSION_CARRIER_FLAGS:
+            notes = _projection.check_session_carrier(fid)
+            plan["flag"]["occupancy"] = {
+                "scripts": notes,
+                "persisted": False,
+                "note": (f"flag {fid} 为 session 载体（scr_load 读档清零；"
+                         "写入会进 file0/9，跨读档不保留）"),
+            }
+            diag.append(
+                f"flag {fid} 为 session 载体（{'; '.join(notes)}）——读档清零，"
+                "persistence=flag 不可用（2026-11-28 实机窗口）")
+        else:
+            plan["flag"]["occupancy"] = {
+                "scripts": occ,
+                "persisted": 500 <= fid <= _projection.PERSISTED_FLAG_MAX,
+                "note": (f"flag {fid} 被游戏代码引用（占用普查，包 17）"
+                         if occ else
+                         (f"flag {fid} 无静态引用（513-999 空带；本基线普查）"
+                          if fid > _projection.PERSISTED_FLAG_MAX else
+                          f"flag {fid} 无静态引用（本基线普查；持久区空槽 = "
+                          "异常，请复核占用表）")),
+            }
+            if occ:
+                diag.append(f"flag {fid} 被游戏代码占用: {occ[:4]}——接线前请换旗标"
+                            "（普查详情见 16 实录包 17）")
+            elif fid > _projection.PERSISTED_FLAG_MAX:
+                diag.append(f"flag {fid} 为运行时旗标（不入存档）——仅支持 "
+                            "session 级状态，persistence=flag 不可用（包 17）")
     plan["unverified"] = [
         "构建/应用接入（包 11–15，第三周）",
         "状态机轨迹为声明层模型（包 16）；产物守卫/写入不接线（包 18 候选）",
