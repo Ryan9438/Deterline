@@ -185,6 +185,20 @@ npc:
             _read_definition_v2(bad)
         self.assertIn("once 必须是布尔", str(cm.exception))
 
+    def test_cjk_wrap_for_box(self):
+        # 17 号 B03：长全角行按 writer 均匀步距折行（&），选项行/终止符保留
+        from deterline.storyline.commands import _wrap_text_for_box
+        long = ("* 太好了！纸星就停在隔壁谜题房里，请取来交给人偶房的长椅先生。"
+                "/%%")
+        out = _wrap_text_for_box(long, 23)
+        self.assertIn("&", out)
+        for line in out.split("&"):
+            self.assertLessEqual(len(line), 26, line)  # 23 + 终止符/前缀余量
+        prompt = ("* 可以帮我送一封系着纸星的回信吗？& &         Yes         "
+                  "No      \\C ")
+        self.assertEqual(_wrap_text_for_box(prompt, 23), prompt)
+        self.assertTrue(out.endswith("/%%"))
+
     def test_ascii_contract_without_cjk(self):
         bad = MIN_V2.replace('prompt: "* Hello./%%"',
                              'prompt: "* 你好。/%%"')

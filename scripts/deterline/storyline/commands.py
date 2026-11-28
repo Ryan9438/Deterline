@@ -1022,6 +1022,42 @@ def resolve_flag_writes(defn: dict) -> list[dict]:
     return writes
 
 
+def _wrap_text_for_box(text: str, max_chars: int = 23) -> str:
+    """CJK 文本框折行（17 号 B03；2026-11-28 实机长行溢出产物）。
+
+    writer 的自动换行按固定步距（Draw_0 逐字符 myx += spacing），全角
+    长句在 285px 框内不达阈值 → 横向溢出；显式 ``&``（SCR_NEWLINE）是
+    实证可用的换行。按 writer 均匀步距模型折行（cjk_wrap_text：typer31
+    spacing 12 → 285//12=23 字符/行）；保留 ``\\C`` 选项行、显式 ``&``
+    与 ``/%%`` 终止符。
+    """
+    from ..cmds import cjk
+    segs = text.split("&")
+    out: list[str] = []
+    for seg in segs:
+        if "\\C" in seg or ("Yes" in seg and "No" in seg) or not seg.strip():
+            out.append(seg)
+        elif len(seg) <= max_chars:
+            out.append(seg)          # 不超宽原样保留（含行首/行尾空格）
+        else:
+            out.append(cjk.cjk_wrap_text(seg, max_chars))
+    return "&".join(out)
+
+
+def _wrap_defn_texts(defn: dict, max_chars: int = 23) -> dict:
+    """构建用定义副本：cjk 文本折行（语义指纹仍按作者原文）。"""
+    new = dict(defn)
+    npcs = {}
+    for nid, spec in (defn.get("npcs") or {}).items():
+        s = dict(spec)
+        for key in ("prompt", "yes_text", "no_text"):
+            if isinstance(s.get(key), str):
+                s[key] = _wrap_text_for_box(s[key], max_chars)
+        npcs[nid] = s
+    new["npcs"] = npcs
+    return new
+
+
 def _build_v2(defn: dict, plan: dict, game_file: Path, workspace: str,
               base_sha: str, json_out: bool, flag_write: bool = False,
               view_track: bool = False) -> int:
@@ -1041,6 +1077,14 @@ def _build_v2(defn: dict, plan: dict, game_file: Path, workspace: str,
     try:
         from .. import state, utmt
         from ..cmds import npc as npc_mod, door as door_mod
+        build_defn = _wrap_defn_texts(defn) if defn.get("cjk") else defn
+        wrapped_changed = []
+        if build_defn is not defn:
+            for nid, spec in (defn.get("npcs") or {}).items():
+                b = build_defn["npcs"][nid]
+                if any(spec.get(k) != b.get(k)
+                       for k in ("prompt", "yes_text", "no_text")):
+                    wrapped_changed.append(nid)
         prospective = (game_file.parent / ".deterline" / game_file.name /
                        workspace / game_file.name)
         if prospective.is_symlink():
@@ -1062,7 +1106,7 @@ def _build_v2(defn: dict, plan: dict, game_file: Path, workspace: str,
             with utmt.game_edit("storyline-build-v2", read_workspace=False):
                 if defn.get("cjk"):
                     state.ALLOW_CJK = True
-                    chars = sorted({ch for spec in (defn.get("npcs") or {})
+                    chars = sorted({ch for spec in (build_defn.get("npcs") or {})
                                     .values()
                                     for ch in (spec.get("prompt", "")
                                                + spec.get("yes_text", "")
@@ -1072,7 +1116,7 @@ def _build_v2(defn: dict, plan: dict, game_file: Path, workspace: str,
                 for op in plan["ops"]:
                     if op["op"] == "npc":
                         n = op["npc"]
-                        spec = (defn.get("npcs") or {})[op["ref"]]
+                        spec = (build_defn.get("npcs") or {})[op["ref"]]
                         room_name = plan["rooms"][n["room"]]["name"]
                         typer = 31 if defn.get("cjk") else 5
                         if n["choice"]:
@@ -1161,7 +1205,7 @@ def _build_v2(defn: dict, plan: dict, game_file: Path, workspace: str,
                 f"INST add {cats.get('INST add', 0)}（声明 {n_inst}："
                 "每个 npc/door op 恰 1 实例）")
         # 包 21：逐对象断言（计数相同而对象不同在此识别；O7 结构化）
-        refusals.extend(_v2_declared_assertions(structured, defn, plan,
+        refusals.extend(_v2_declared_assertions(structured, build_defn, plan,
                                                  view_track=view_track))
         # 包 22：逐 op 产物对应证据（缺失即拒绝——见 _correlate_ops）
         if not refusals:
@@ -1188,7 +1232,9 @@ def _build_v2(defn: dict, plan: dict, game_file: Path, workspace: str,
             "o7_structured": structured,
             "ops_evidence": op_evidence,
             "cjk": bool(defn.get("cjk", False)),
-            "cjk_chars": (sorted({ch for spec in (defn.get("npcs") or {})
+            "text_wrap": ({"max_chars": 23, "changed": wrapped_changed}
+                          if defn.get("cjk") else None),
+            "cjk_chars": (sorted({ch for spec in (build_defn.get("npcs") or {})
                                   .values()
                                   for ch in (spec.get("prompt", "")
                                              + spec.get("yes_text", "")
