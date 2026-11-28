@@ -1,0 +1,114 @@
+# 17 号 F03 工程一 · 纸星回信扩展（原创；三房/四门/四 NPC/五状态）
+# 在 16 号三房样例基础上增加「回执信使」收尾节点（delivered → thanked）。
+# 门/NPC 坐标沿用 2026-11-28 实机窗口修正后的可走空地；前台走位仍待验。
+schema: deterline.storyline/v2
+patch_id: det_paper_star
+flag_id: 361
+cjk: true
+rooms:
+  start: room_ruins1
+  pickup: room_ruins2
+  turn_in: room_ruins4
+npcs:
+  requester:
+    room: start
+    object: obj_npc_marker
+    x: 220
+    y: 280
+    range: 60
+    prompt: "* 可以帮我送一封系着纸星的回信吗？& &         Yes         No      \C "
+    yes_text: "* 太好了！纸星就停在隔壁谜题房里，& 请取来交给人偶房的长椅先生。/%%"
+    no_text: "* 好吧……那我自己想办法。/%%"
+    once: true
+  star:
+    room: pickup
+    object: obj_npc_marker
+    x: 160
+    y: 150
+    range: 60
+    prompt: "* 花坛边停着一颗纸折的星星。要捡起来吗？& &         Yes         No      \C "
+    yes_text: "* 你小心地把纸星收进了口袋。/%%"
+    no_text: "* 你决定再看看四周。/%%"
+    once: true
+  receiver:
+    room: turn_in
+    object: obj_npc_marker
+    x: 160
+    y: 150
+    range: 60
+    prompt: "* 长椅上的先生收到了纸星回信，道了谢。/%%"
+    once: true
+  courier:
+    room: turn_in
+    object: obj_npc_marker
+    x: 160
+    y: 220
+    range: 50
+    prompt: "* 驿站的信使收下了回执：& 纸星的故事还会继续。/%%"
+    once: true
+doors:
+  to_pickup:
+    from: start
+    to: pickup
+    x: 150
+    y: 420
+    spawn_x: 150
+    spawn_y: 190
+  back_to_start:
+    from: pickup
+    to: start
+    x: 60
+    y: 120
+    spawn_x: 150
+    spawn_y: 320
+  to_turn_in:
+    from: pickup
+    to: turn_in
+    x: 150
+    y: 80
+    spawn_x: 150
+    spawn_y: 190
+  back_to_pickup:
+    from: turn_in
+    to: pickup
+    x: 150
+    y: 80
+    spawn_x: 150
+    spawn_y: 190
+order:
+  - npc:requester
+  - door:to_pickup
+  - npc:star
+  - door:to_turn_in
+  - npc:receiver
+  - npc:courier
+  - door:back_to_pickup
+  - door:back_to_start
+states:
+  persistence: session
+  initial: not_started
+  not_started:
+  accepted:
+    enter:
+      npc: requester
+      answer: yes
+    require: not_started
+  rejected:
+    enter:
+      npc: requester
+      answer: no
+    require: not_started
+  carrying:
+    enter:
+      npc: star
+      answer: yes
+    require: accepted
+  delivered:
+    enter:
+      npc: receiver
+    require: carrying
+    code: 4
+  thanked:
+    enter:
+      npc: courier
+    require: delivered

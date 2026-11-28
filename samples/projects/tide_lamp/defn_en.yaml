@@ -1,0 +1,64 @@
+# 17 号 F03 工程二 · Tide Lamp (English leg)
+# Same room graph and state machine as defn_zh.yaml; ASCII text only
+# (cjk: false path). Original text.
+schema: deterline.storyline/v2
+patch_id: det_tide_lamp_en
+cjk: false
+rooms:
+  shore: room_ruins2
+  lighthouse: room_ruins4
+npcs:
+  letter:
+    room: shore
+    object: obj_npc_marker
+    x: 160
+    y: 150
+    range: 60
+    prompt: "* The tide left an old lamp tag at your feet.& Pick it up?&         Yes         No      \C "
+    yes_text: "* A line is carved into the tag:& Return the light before the tide./%%"
+    no_text: "* You leave the tag on the wet sand./%%"
+    once: true
+  keeper:
+    room: lighthouse
+    object: obj_npc_marker
+    x: 160
+    y: 150
+    range: 60
+    prompt: "* The keeper eyes the tag in your hand,& then points at the empty hook.&         Yes         No      \C "
+    yes_text: "* You hang the tag at the top of the tower.& Far away, the tide goes quiet./%%"
+    no_text: "* The keeper shakes his head and trims the wick./%%"
+    once: true
+doors:
+  to_lighthouse:
+    from: shore
+    to: lighthouse
+    x: 150
+    y: 80
+    spawn_x: 150
+    spawn_y: 190
+  back_to_shore:
+    from: lighthouse
+    to: shore
+    x: 150
+    y: 80
+    spawn_x: 150
+    spawn_y: 190
+order:
+  - npc:letter
+  - door:to_lighthouse
+  - npc:keeper
+  - door:back_to_shore
+states:
+  persistence: session
+  initial: chapter1
+  chapter1:
+  carrying:
+    enter:
+      npc: letter
+      answer: yes
+    require: chapter1
+  lit:
+    enter:
+      npc: keeper
+      answer: yes
+    require: carrying

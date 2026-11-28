@@ -1,0 +1,64 @@
+# 17 号 F03 工程二 · 潮汐灯签（中文版；两房/两 NPC/两状态）
+# 原创双语参考工程的中文腿。英文腿见 defn_en.yaml（同结构、ASCII 文本，
+# cjk=false）。门/坐标沿用可走空地；前台走位与滚屏待验。
+schema: deterline.storyline/v2
+patch_id: det_tide_lamp_zh
+cjk: true
+rooms:
+  shore: room_ruins2
+  lighthouse: room_ruins4
+npcs:
+  letter:
+    room: shore
+    object: obj_npc_marker
+    x: 160
+    y: 150
+    range: 60
+    prompt: "* 潮水把一枚旧灯签推到了脚边。& 要把它拾起来吗？&         Yes         No      \C "
+    yes_text: "* 灯签上刻着一行小字：& 「潮退之前，把光还给塔」。/%%"
+    no_text: "* 你让灯签留在潮湿的沙上。/%%"
+    once: true
+  keeper:
+    room: lighthouse
+    object: obj_npc_marker
+    x: 160
+    y: 150
+    range: 60
+    prompt: "* 守塔人看着你手里的灯签，& 指了指塔顶的空钩。&         Yes         No      \C "
+    yes_text: "* 你踮起脚，把灯签挂回塔顶。& 远处的潮声忽然轻了一拍。/%%"
+    no_text: "* 守塔人摇摇头，把灯芯重新拨亮。/%%"
+    once: true
+doors:
+  to_lighthouse:
+    from: shore
+    to: lighthouse
+    x: 150
+    y: 80
+    spawn_x: 150
+    spawn_y: 190
+  back_to_shore:
+    from: lighthouse
+    to: shore
+    x: 150
+    y: 80
+    spawn_x: 150
+    spawn_y: 190
+order:
+  - npc:letter
+  - door:to_lighthouse
+  - npc:keeper
+  - door:back_to_shore
+states:
+  persistence: session
+  initial: chapter1
+  chapter1:
+  carrying:
+    enter:
+      npc: letter
+      answer: yes
+    require: chapter1
+  lit:
+    enter:
+      npc: keeper
+      answer: yes
+    require: carrying

@@ -1,0 +1,17 @@
+# 17 号 F03 工程三 · 旧站的三封信（补丁 C：第三封，独立房间）
+schema: deterline.storyline/v2
+patch_id: det_old_c
+cjk: true
+rooms:
+  tower: room_ruins4
+npcs:
+  letter_c:
+    room: tower
+    object: obj_npc_marker
+    x: 160
+    y: 150
+    range: 60
+    prompt: "* 第三封信钉在旧钟楼的告示板上：& 「灯灭之前，我们都算到过站。」/%%"
+    once: true
+order:
+  - npc:letter_c

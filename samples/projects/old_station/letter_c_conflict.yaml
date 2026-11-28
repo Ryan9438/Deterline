@@ -1,0 +1,18 @@
+# 17 号 F03 工程三 · 冲突对照：与 A 同房同坐标的第三封
+# compose_definitions(A, 本文件) 必须拒绝（pos:room_ruins1:220,280 重叠）。
+schema: deterline.storyline/v2
+patch_id: det_old_c_conflict
+cjk: true
+rooms:
+  hall: room_ruins1
+npcs:
+  letter_c:
+    room: hall
+    object: obj_npc_marker
+    x: 220
+    y: 280
+    range: 60
+    prompt: "* 第三封（冲突版）与第一封争用同一处检票口。/%%"
+    once: true
+order:
+  - npc:letter_c

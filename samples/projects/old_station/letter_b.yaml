@@ -1,0 +1,17 @@
+# 17 号 F03 工程三 · 旧站的三封信（补丁 B：第二封）
+schema: deterline.storyline/v2
+patch_id: det_old_b
+cjk: true
+rooms:
+  yard: room_ruins2
+npcs:
+  letter_b:
+    room: yard
+    object: obj_npc_marker
+    x: 160
+    y: 150
+    range: 60
+    prompt: "* 第二封信塞在站台的砖缝里：& 「别替我关灯，我还在路上。」/%%"
+    once: true
+order:
+  - npc:letter_b
