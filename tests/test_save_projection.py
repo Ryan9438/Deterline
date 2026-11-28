@@ -153,6 +153,25 @@ class TestSessionCarrier(unittest.TestCase):
             self.assertEqual(read_flag(root, 503), 3)
             self.assertEqual(f0.read_bytes(), before0, "file0 不应被改")
 
+    def test_same_mtime_prefers_file0(self):
+        # A 席 R-41 P3：tie-break（并列 file0 优先）无测试
+        import os
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _fixture_save(root, variant=1)
+            f0 = root / "file0"
+            name, nums = projection.file0._parse_file0(f0)
+            nums[29 + 503] = 5
+            projection.file0._write_file0(f0, name, nums)
+            name9, nums9 = projection.file0._parse_file0(f0)
+            nums9[29 + 503] = 7
+            p9 = root / "file9"
+            projection.file0._write_file0(p9, name9, nums9)
+            ts = 1_700_000_000
+            os.utime(f0, (ts, ts))
+            os.utime(p9, (ts, ts))
+            self.assertEqual(read_flag(root, 503), 5)
+
 
 class TestRoundTripTwoCopies(unittest.TestCase):
     """两份独立合成存档副本：投影写入 → 逐项比较（未知字段保留）。"""

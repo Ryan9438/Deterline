@@ -35,19 +35,19 @@ storyline-build   --value a.yaml --value2 b.yaml --workspace combo_ws --dir /pat
 
 ## 最小修改练习（每步预期可观察差异）
 
-基线 = 主样例计划（语义指纹 `e79c88ff…`，7 op）。三例均在真实基线副本上实测：
+基线 = 主样例计划（语义指纹 `23ec31ba…`，7 op）。三例均在真实基线副本上实测：
 
 1. **替换文本**：把 requester 的 prompt 里"回信"改成"急信"（只改这一处；
    不要动 receiver 的 prompt）。
-   预期：`storyline-plan --json` 的 `semantic_sha256` 变化（实测 `2813f36a…`），
+   预期：`storyline-plan --json` 的 `semantic_sha256` 变化（实测 `3791bd47…`），
    `ops` 执行序不变。构建产物差异 = STR 内容变化（O7 strings 里的一处 change）。
 2. **换入同类房间**：把 `rooms.pickup: room_ruins2` 改成 `room_ruins3`。
    预期：plan 的 `rooms.pickup.name` 变为 `room_ruins3`（实测通过，该房存在），
-   指纹变（实测 `227bd6e2…`）；门坐标仍须落在新房间界内（越界会写出前拒绝并
+   指纹变（实测 `47f35f54…`）；门坐标仍须落在新房间界内（越界会写出前拒绝并
    指出 `doors.<id>` 字段）。
 3. **改顺序**：把 order 末两条门对调。
    预期：执行序最后两项互换（实测 `back_to_start → back_to_pickup`），指纹变
-   （`5af7d77b…`）——order 是语义（执行序），不是排版。
+   （`bcc83686…`）——order 是语义（执行序），不是排版。
 
 每个练习的验证链：`storyline-plan`（只读差异）→ 满意后 `storyline-build` →
 `storyline-apply --commit` → 不满意 `storyline-undo`。
@@ -88,5 +88,6 @@ storyline-build   --value a.yaml --value2 b.yaml --workspace combo_ws --dir /pat
 - 构建工作区：`<游戏目录>/.deterline/<游戏文件名>/<workspace>/`（单次消费：
   应用后即不在，撤销后需重新构建）。
 - 证据分级：计划/构建/应用/撤销均为本地可复现（UTMT 副本级）；渲染/按键/
-  真实存读档需游戏前台窗口（16 §7 待验）。`--flag-write`/`--view-track` 为
-  默认禁用的候选能力，产物形态待实机复验。
+  真实存读档需游戏前台窗口（16 §7）。`--flag-write`/`--view-track` 仍为
+  默认禁用的候选能力，**2026-11-28 实机窗口已验**（361 载体/红心 d 感知；
+  截图与观察分级见 18 实录），非默认路径。

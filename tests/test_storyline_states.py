@@ -331,6 +331,15 @@ class TestStatesContract(unittest.TestCase):
         self.assertEqual(st["map"]["delivered"]["code"], 4)
         self.assertEqual(st["persistence"], "session")
 
+    def test_flag_id_zero_is_declared_not_missing(self):
+        # A 席 R-41 P3：V2 range 接受 0，但 `if not fid` 曾把 0 当缺省
+        text = MAIN_V2.replace(
+            "patch_id: det_t1", "patch_id: det_t1\nflag_id: 0").replace(
+            "    require: carrying", "    require: carrying\n    code: 4")
+        d = _defn(text)
+        self.assertEqual(d["flag_id"], 0)
+        self.assertEqual(d["states"]["map"]["delivered"]["code"], 4)
+
     def test_session_duplicate_codes_rejected(self):
         text = MAIN_V2.replace(
             "patch_id: det_t1", "patch_id: det_t1\nflag_id: 361").replace(
@@ -552,7 +561,8 @@ class TestStatesPlanIntegration(unittest.TestCase):
         enc = plan["states"]["flag_encoding"]
         self.assertEqual(enc["flag_id"], 511)
         self.assertEqual(enc["codes"]["delivered"], 4)
-        self.assertEqual(enc["scope"], "save（包 17 投影）")
+        self.assertEqual(enc["scope"], "save")
+        self.assertIn("包 17 投影", enc["scope_note"])
 
     def test_states_flag_encoding_runtime_scope_session(self):
         # 包 18：session + 局部 code → flag_encoding 标 runtime-carrier
@@ -563,7 +573,8 @@ class TestStatesPlanIntegration(unittest.TestCase):
         enc = plan["states"]["flag_encoding"]
         self.assertEqual(enc["flag_id"], 361)
         self.assertEqual(enc["codes"], {"delivered": 4})
-        self.assertIn("runtime-carrier", enc["scope"])
+        self.assertEqual(enc["scope"], "runtime-carrier")
+        self.assertIn("读档清零", enc["scope_note"])
 
     def test_unreachable_state_diagnosed(self):
         # accepted 的守卫指向 delivered（delivered 又依赖 carrying→accepted

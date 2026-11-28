@@ -37,6 +37,12 @@ class TestMainSamplePins(unittest.TestCase):
         dx, dy = r["x"] - 150, r["y"] - 195
         self.assertGreaterEqual((dx * dx + dy * dy) ** 0.5, 100)
 
+    def test_flag_carrier_pinned(self):
+        # A 席 R-41 P3：样例 flag_id 无测试钉（361→498 变异存活）
+        from deterline.storyline import projection
+        self.assertEqual(self.d["flag_id"], 361)
+        self.assertIn(self.d["flag_id"], projection.SESSION_CARRIER_FLAGS)
+
     def test_door_coordinates_pinned(self):
         doors = self.d["doors"]
         self.assertEqual((doors["to_pickup"]["x"], doors["to_pickup"]["y"]),

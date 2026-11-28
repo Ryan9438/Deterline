@@ -1027,7 +1027,7 @@ def resolve_flag_writes(defn: dict) -> list[dict]:
         raise _pkg().StorylineError(
             "--flag-write 需要定义声明 states 块（无可接线写入点）")
     fid = defn.get("flag_id")
-    if not fid:
+    if fid is None:
         raise _pkg().StorylineError(
             "--flag-write 需要定义声明 flag_id（运行时载体槽）")
     from . import projection

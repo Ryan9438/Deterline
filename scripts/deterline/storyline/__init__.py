@@ -468,7 +468,7 @@ def _validate_states(doc: dict, npcs: dict) -> dict:
     # flag_id 槽，写入 file0/9、scr_load 读档清零——候选默认禁用）。都要求 flag_id 声明 +
     # 编码互异（回读歧义拒绝）。
     coded = [s for s in ids if "code" in state_map[s]]
-    if coded and not doc.get("flag_id"):
+    if coded and doc.get("flag_id") is None:
         raise StorylineError(
             f"states 声明 code 需要顶层 flag_id（{sorted(coded)}）——"
             "code 是旗标编码（存档投影/运行时载体），无槽 = 死声明")
@@ -480,7 +480,7 @@ def _validate_states(doc: dict, npcs: dict) -> dict:
                 f"states code 重复: {dup}——编码必须唯一（回读歧义拒绝）")
     if persistence == "flag":
         fid = doc.get("flag_id")
-        if not fid:
+        if fid is None:
             raise StorylineError(
                 "states.persistence=flag 需要 flag_id 声明（存档投影槽位；"
                 "flag_id 缺省 = 无投影槽——包 17/18 接线）")
@@ -998,8 +998,13 @@ def build_plan_v2(defn: dict, game_file: Path) -> dict:
                 "flag_id": defn.get("flag_id"),
                 "codes": {sid: smap[sid]["code"] for sid in sorted(smap)
                           if "code" in smap[sid]},
-                "scope": ("save（包 17 投影）" if states_def["persistence"] == "flag"
-                          else "runtime-carrier（包 18 候选，默认禁用；写入 file0/9、读档清零）")}
+                "scope": ("save" if states_def["persistence"] == "flag"
+                          else "runtime-carrier"),
+                "scope_note": (
+                    "save（包 17 投影）"
+                    if states_def["persistence"] == "flag" else
+                    "runtime-carrier（包 18 候选，默认禁用；写入 file0/9、"
+                    "读档清零）")}
     # 图诊断（包 09）：从首 npc 房间做可达性遍历（栈式 DFS——queue.pop()；
     # R-0610 P3-1 订正命名）；不可达/死路为诊断（非硬错误）
     diag: list[str] = []
@@ -1062,7 +1067,18 @@ def build_plan_v2(defn: dict, game_file: Path) -> dict:
                 "rooms": plan["rooms"], "npcs": npc_plan,
                 "doors": door_plan, "ops": ops, "cjk": plan["cjk"]}
     if states_def:
-        semantic["states"] = plan["states"]
+        # 语义指纹只取稳定语义：scope 用枚举（save/runtime-carrier），
+        # scope_note 等人读文案不进指纹（A 席 R-41 P2-1：文案改动曾使全部
+        # 样例指纹漂移）
+        st = plan["states"]
+        sem_st = {"persistence": st["persistence"],
+                  "initial": st["initial"], "declared": st["declared"]}
+        if "flag_encoding" in st:
+            fe = st["flag_encoding"]
+            sem_st["flag_encoding"] = {"flag_id": fe["flag_id"],
+                                       "codes": fe["codes"],
+                                       "scope": fe["scope"]}
+        semantic["states"] = sem_st
     plan["semantic_sha256"] = hashlib.sha256(
         json.dumps(semantic, sort_keys=True, ensure_ascii=False)
         .encode("utf-8")).hexdigest()
