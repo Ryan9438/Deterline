@@ -127,8 +127,9 @@ class TestCompose(unittest.TestCase):
         a = load_definition(MAIN)
         b = load_definition(NOTICE)
         b = dict(b)
-        b["npcs"] = {"notice": dict(b["npcs"]["notice"], x=100, y=200)}
-        # main 的 requester 在 room_ruins1 (100,200)；notice 同房同坐标
+        b["npcs"] = {"notice": dict(b["npcs"]["notice"], x=220, y=280)}
+        # main 的 requester 在 room_ruins1 (220,280)（实机窗口修正后坐标）；
+        # notice 同房同坐标
         with self.assertRaises(StorylineError) as cm:
             compose_definitions(a, b)
         self.assertIn("相同坐标", str(cm.exception))

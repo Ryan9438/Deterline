@@ -177,7 +177,7 @@ npc:
         bad = MIN_V2 + "flag_id: 12345\n"
         with self.assertRaises(StorylineError) as cm:
             _read_definition_v2(bad)
-        self.assertIn("flag_id 必须是 500-999", str(cm.exception))
+        self.assertIn("flag_id 必须是 0-512", str(cm.exception))
 
     def test_once_non_bool_rejected(self):
         bad = MIN_V2.replace("once: false", "once: 1")

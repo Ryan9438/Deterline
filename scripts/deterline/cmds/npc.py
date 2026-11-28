@@ -115,12 +115,18 @@ def _view_track_blocks(instance_id: int) -> str:
     - writer 文字：writingy = 捕获锚 + (当前视图 − 捕获时视图)——静态
       逐字节等价（视图未动 = 加 0），滚动时与框同参考（框 = Draw_0 实时
       view_xview/yview，dialoguer.Draw_0 L19/41 实证）。
-    - 红心：obj_choicer.y = view + 55——choicer.Create_0 `y = 210+view`
-      且 side==0 分支恒 `y -= 155`（210−155=55；本工具生成恒 side 0，
-      d==0 字节推导），sprite 随实例位置（面板+心整体跟随）。
+    - 红心：obj_choicer.y = view + 55 + 155*(d != 0)——choicer.Create_0
+      `y = 210+view`，`d == 0`（dialoguer.side 顶框）时 `y -= 155`
+      （210−155=55）；d != 0 时原生为 view+210（底框）。2026-11-28 实机
+      窗口：此前硬编码 55 假设"本工具恒 side 0"被证伪——side 由
+      dialoguer.Create_0 按玩家在视图中的位置决定（player.y > view+130
+      → side 0 顶框，否则 side 1 底框），底框场景红心被留在框外 155px。
+      现按 d 分支位置写入（布尔算术，无分支门控——形态纪律保持）。
 
-    scope：单轴纵滚房间（x 不追——房宽=视宽无横滚）；同房多 npc 不可用
-    （捕获归属无法区分——登记限制）；候选形态未经实机复验（待验卡包 20）。
+    scope：单轴纵滚房间（x 不追——房宽=视宽无横滚；choicer.x/x0/x1 亦
+    创建视图锚定，横滚房需补 x 跟踪）；同房多 npc 不可用（捕获归属无法
+    区分——登记限制）。2026-11-28 实机窗口已复验：载入即触发/滚屏中/
+    静止/关框重触发四场景文字与框同步，红心随 d 修正后同箱。
     """
     return f'''
 if (id == {instance_id} && instance_exists(obj_dialoguer) && instance_exists(OBJ_WRITER))
@@ -129,7 +135,7 @@ if (id == {instance_id} && instance_exists(obj_dialoguer) && instance_exists(OBJ
 }}
 if (id == {instance_id} && instance_exists(obj_choicer))
 {{
-    obj_choicer.y = view_yview[view_current] + 55;
+    obj_choicer.y = view_yview[view_current] + 55 + 155 * (obj_choicer.d != 0);
 }}
 '''
 

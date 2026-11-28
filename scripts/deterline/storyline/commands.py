@@ -863,8 +863,11 @@ def _v2_declared_assertions(structured: dict, defn: dict,
 def resolve_flag_writes(defn: dict) -> list[dict]:
     """包 18：解析 --flag-write 接线点（纯函数，fail-closed）。
 
-    载体 = 定义声明的 flag_id（会话级运行时旗标——包 17 普查：本基线
-    无净空持久旗标槽，存档持久接线拒绝；运行时空带 513-999）。
+    载体 = 定义声明的 flag_id（会话级运行时旗标）。2026-11-28 实机窗口
+    修正：global.flag 数组长度 513（0..512），513+ 读取 FATAL ERROR——
+    session 载体必须是 scr_load 强制清零的白名单槽（361/362；360 是
+    ambientrain 活跃标志、363/364 是音效句柄、94 被 SCR_TEXT 读取）。
+    持久接线（persistence=flag）仍拒绝（500-511 全占用）。
     写入点 = talk npc 触发（对话框创建后无条件写——2026-11-07 矩阵：
     条件门控必失效，只生成无条件形态）；选择 npc 的答案分派在
     obj_dialoguer 内部，触发点写不出答案条件值——带 code enter 的选择
@@ -893,6 +896,12 @@ def resolve_flag_writes(defn: dict) -> list[dict]:
             "--flag-write 拒绝 persistence=flag：本基线持久区 500-511 "
             "全被游戏代码占用（包 17 普查）——无净空持久槽，存档持久"
             "接线不可交付；运行时载体仅支持 persistence=session")
+    if fid not in projection.SESSION_CARRIER_FLAGS:
+        raise _pkg().StorylineError(
+            f"--flag-write 拒绝：flag {fid} 不是已验证的 session 载体。"
+            f"白名单 {sorted(projection.SESSION_CARRIER_FLAGS)}"
+            "（scr_load 强制清零 + 非文本/非活跃标志语义；2026-11-28 "
+            "实机窗口：数组 0..512，513+ 读取崩溃，0..511 会随存档往返）")
     smap = st["map"]
     per_npc: dict[str, list[tuple[str, int]]] = {}
     for sid in sorted(smap):

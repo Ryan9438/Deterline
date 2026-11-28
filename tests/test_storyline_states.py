@@ -286,13 +286,17 @@ class TestStatesContract(unittest.TestCase):
         self.assertIn("需要顶层 flag_id", str(cm.exception))
 
     def test_flag_persistence_requires_persisted_range(self):
-        # 包 17：flag≥512 不入存档（scr_saveprocess 上界）——持久化承诺
-        # 必须落在 500-511；512 本身还被游戏代码占用
-        for fid in (512, 520, 999):
+        # 包 17：持久化承诺必须落在 500-511；512 在数组内但被游戏代码占用
+        # 2026-11-28 实机：数组 0..512——520/999 先在顶层范围被拒
+        text = FLAG_V2.replace("flag_id: 511", "flag_id: 512")
+        with self.assertRaises(StorylineError) as cm:
+            _defn(text)
+        self.assertIn("500-511", str(cm.exception))
+        for fid in (513, 520, 999):
             text = FLAG_V2.replace("flag_id: 511", f"flag_id: {fid}")
             with self.assertRaises(StorylineError) as cm:
                 _defn(text)
-            self.assertIn("500-511", str(cm.exception))
+            self.assertIn("0-512", str(cm.exception))
 
     def test_flag_persistence_requires_full_codes(self):
         text = FLAG_V2.replace("    code: 3\n", "")
@@ -321,7 +325,7 @@ class TestStatesContract(unittest.TestCase):
     def test_session_partial_codes_valid_with_flag(self):
         # 包 18：session + flag_id + 局部 code = 运行时载体编码（合法）
         text = MAIN_V2.replace(
-            "patch_id: det_t1", "patch_id: det_t1\nflag_id: 520").replace(
+            "patch_id: det_t1", "patch_id: det_t1\nflag_id: 361").replace(
             "    require: carrying", "    require: carrying\n    code: 4")
         st = _defn(text)["states"]
         self.assertEqual(st["map"]["delivered"]["code"], 4)
@@ -329,7 +333,7 @@ class TestStatesContract(unittest.TestCase):
 
     def test_session_duplicate_codes_rejected(self):
         text = MAIN_V2.replace(
-            "patch_id: det_t1", "patch_id: det_t1\nflag_id: 520").replace(
+            "patch_id: det_t1", "patch_id: det_t1\nflag_id: 361").replace(
             "    require: carrying", "    require: carrying\n    code: 4").replace(
             "      answer: yes\n    require: not_started\n",
             "      answer: yes\n    require: not_started\n    code: 4\n", 1)
@@ -553,11 +557,11 @@ class TestStatesPlanIntegration(unittest.TestCase):
     def test_states_flag_encoding_runtime_scope_session(self):
         # 包 18：session + 局部 code → flag_encoding 标 runtime-carrier
         text = MAIN_V2.replace(
-            "patch_id: det_t1", "patch_id: det_t1\nflag_id: 520").replace(
+            "patch_id: det_t1", "patch_id: det_t1\nflag_id: 361").replace(
             "    require: carrying", "    require: carrying\n    code: 4")
         plan = self._plan(text)
         enc = plan["states"]["flag_encoding"]
-        self.assertEqual(enc["flag_id"], 520)
+        self.assertEqual(enc["flag_id"], 361)
         self.assertEqual(enc["codes"], {"delivered": 4})
         self.assertIn("runtime-carrier", enc["scope"])
 

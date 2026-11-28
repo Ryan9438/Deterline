@@ -1,13 +1,21 @@
 # 16 号计划包 06 · 主样例「纸星回信」（v2 合同，声明层）
 # 三房间两分支：接任务(start) → 取纸星(pickup) → 递交(turn_in)；拒绝线收束。
-# 门为单向（回访路径由反向门显式声明）；flag 520 = 运行时旗标载体
-# （包 17 普查：500-512 被游戏代码占用且 512+ 不入存档——513-999 为
-# 无静态引用空带；session 级接线载体，存档持久无净空槽，见投影模块）。
+# 门为单向（回访路径由反向门显式声明）；flag 361 = 运行时旗标载体
+# （2026-11-28 实机窗口：global.flag 数组长度 513（0..512），513+ 读取
+# FATAL ERROR；361 被 scr_load 强制清零 = 天然 session 槽，ambientrain
+# Create 会重新赋值——跨区限制登记。门坐标同日修正为可走空地：
+# 原 (300/20,120) 落在墙内不可达（详见 doors 注释）；requester 原位
+# (100,200) 距存档星 (150,195) 仅 50 < 触发半径 60——对话与存档交互
+# 互斥（关框即重触发，无法存档），同日移到 (220,280)（距星 110）。
+# 2026-11-28 实机窗口另一发现：距离触发 + once=false 会**软锁**（对话
+# 期间玩家冻结，关框瞬间仍在范围内→立即重触发，无法走出范围）；三个
+# NPC 改 once=true（触发后实例自毁，玩家可继续）。可重复触发的就近
+# 对话需要按键触发或离域重臂——登记为生成器后续项（非本样例范围）。
 # states（包 16）= 声明层状态机：persistence=session——旗标接线为包 18
 # 候选，接线前不冒领存档持久语义（模型层 flag 持久化由测试夹具覆盖）。
 schema: deterline.storyline/v2
 patch_id: det_zhi_x
-flag_id: 520
+flag_id: 361
 cjk: true
 rooms:
   start: room_ruins1
@@ -17,13 +25,13 @@ npcs:
   requester:
     room: start
     object: obj_npc_marker
-    x: 100
-    y: 200
+    x: 220
+    y: 280
     range: 60
     prompt: "* 可以帮我送一封系着纸星的回信吗？& &         Yes         No      \C "
-    yes_text: "* 太好了！纸星就停在隔壁谜题房里，请取来交给人偶房的长椅先生。/%%"
+    yes_text: "* 太好了！纸星就停在隔壁谜题房里，& 请取来交给人偶房的长椅先生。/%%"
     no_text: "* 好吧……那我自己想办法。/%%"
-    once: false
+    once: true
   star:
     room: pickup
     object: obj_npc_marker
@@ -33,7 +41,7 @@ npcs:
     prompt: "* 花坛边停着一颗纸折的星星。要捡起来吗？& &         Yes         No      \C "
     yes_text: "* 你小心地把纸星收进了口袋。/%%"
     no_text: "* 你决定再看看四周。/%%"
-    once: false
+    once: true
   receiver:
     room: turn_in
     object: obj_npc_marker
@@ -41,36 +49,39 @@ npcs:
     y: 150
     range: 60
     prompt: "* 长椅上的先生收到了纸星回信，道了谢。/%%"
-    once: false
+    once: true
 doors:
+  # 2026-11-28 实机窗口：原 (300/20,120) 落在墙内不可达（门实例在 x=300
+  # 是房间右墙，玩家最近 ~117 > 触发半径 80）。改为房内空地/门口的可走
+  # 坐标；两门与双向出生点间距均 >80（防落地即互触）。
   to_pickup:
     from: start
     to: pickup
-    x: 300
-    y: 120
-    spawn_x: 40
-    spawn_y: 120
+    x: 150
+    y: 420
+    spawn_x: 150
+    spawn_y: 190
   back_to_start:
     from: pickup
     to: start
-    x: 20
+    x: 60
     y: 120
-    spawn_x: 280
-    spawn_y: 120
+    spawn_x: 150
+    spawn_y: 320
   to_turn_in:
     from: pickup
     to: turn_in
-    x: 300
-    y: 120
-    spawn_x: 40
-    spawn_y: 120
+    x: 150
+    y: 80
+    spawn_x: 150
+    spawn_y: 190
   back_to_pickup:
     from: turn_in
     to: pickup
-    x: 20
-    y: 120
-    spawn_x: 280
-    spawn_y: 120
+    x: 150
+    y: 80
+    spawn_x: 150
+    spawn_y: 190
 order:
   - npc:requester
   - door:to_pickup
@@ -102,4 +113,4 @@ states:
     enter:
       npc: receiver
     require: carrying
-    code: 4   # 包 18 候选：--flag-write 时运行时载体写入值（flag 520）
+    code: 4   # 包 18 候选：--flag-write 时运行时载体写入值（flag 361）

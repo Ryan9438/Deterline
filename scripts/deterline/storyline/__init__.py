@@ -46,7 +46,8 @@ TOP_FIELDS = {"schema", "patch_id", "room", "npc", "flag_id", "cjk"}
 NPC_FIELDS = {"object", "x", "y", "range", "prompt", "yes_text", "no_text",
               "yes_goto", "yes_item", "once"}
 PATCH_ID_RE = re.compile(r"[a-z0-9][a-z0-9_]{2,63}")   # fullmatch 使用（R13 P3：$ 可被换行绕过）
-FLAG_RANGE = (500, 999)      # 自定义独占区（quest 工具区 510+ 与本区重叠由冲突检查裁决）
+FLAG_RANGE = (500, 999)      # v1 自定义独占区（quest 工具区 510+ 与本区重叠由冲突检查裁决）
+V2_FLAG_RANGE = (0, 512)     # v2 运行时边界（实机数组 0..512；513+ 读取崩溃）
 
 NPC_PROMPT_MAX_LINES = 3     # npc-choice 3 行限制（含选项行）
 
@@ -166,10 +167,12 @@ def _read_definition_v2(text: str) -> dict:
     flag = doc.get("flag_id")
     if flag is not None and (
             not isinstance(flag, int) or isinstance(flag, bool)
-            or not (FLAG_RANGE[0] <= flag <= FLAG_RANGE[1])):
+            or not (V2_FLAG_RANGE[0] <= flag <= V2_FLAG_RANGE[1])):
         raise StorylineError(
-            f"flag_id 必须是 {FLAG_RANGE[0]}-{FLAG_RANGE[1]} 的整数（声明保留）"
-            "；缺省 = 不声明（状态写入为包 18 候选）")
+            f"flag_id 必须是 {V2_FLAG_RANGE[0]}-{V2_FLAG_RANGE[1]} 的整数"
+            "（实机数组边界：global.flag 长度 513，0..512 可读写，513+ 读取"
+            "FATAL ERROR——2026-11-28 窗口实测）；缺省 = 不声明"
+            "（状态写入为包 18 候选）")
     cjk = doc.get("cjk", False)
     if not isinstance(cjk, bool):
         raise StorylineError("cjk 必须是布尔（true = 中文组合构建）")

@@ -187,15 +187,17 @@ def main():
                         help="可重复触发（走开再靠近可再触发；npc-choice 用，默认单次）")
     parser.add_argument("--flag-write", dest="flag_write", action="store_true",
                         help="storyline-build: 接运行时旗标载体写入（包 18 候选，"
-                             "默认禁用；talk npc 触发写 flag_id 槽——不入存档，"
-                             "待实机复验）")
+                             "默认禁用；talk npc 触发写 flag_id 槽——session "
+                             "载体白名单 361/362（scr_load 清零），数组 0..512；"
+                             "2026-11-28 实机窗口已验）")
     parser.add_argument("--value2", dest="value2", default=None,
                         help="storyline-compose/storyline-build/storyline-apply: "
                              "第二份定义 YAML（双补丁合成：一次构建合并）")
     parser.add_argument("--view-track", dest="view_track", action="store_true",
                         help="storyline-build: 滚屏候选方向 B（包 20 候选，默认禁用；"
                              "文字/红心与框同视图参考——自校准捕获+逐帧跟踪；"
-                             "单轴纵滚房间/同房单 npc 限定，待实机复验）")
+                             "红心按 dialoguer.side 置 55/210；单轴纵滚房间/同房"
+                             "单 npc 限定；2026-11-28 实机窗口四场景已验）")
     parser.add_argument("--frame", type=int, default=None,
                         help="帧索引 (export-sprite/replace-sprite 用, 默认: replace 全部帧的 0 / export 全部帧到目录; "
                              "export 时 --value 以 .png 结尾则默认单帧导出到该文件)")

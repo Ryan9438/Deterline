@@ -21,8 +21,8 @@ from deterline.storyline import (  # noqa: E402
     StorylineError, _read_definition_v2)
 from deterline.storyline import projection  # noqa: E402
 from deterline.storyline.projection import (  # noqa: E402
-    apply_flag_writes, check_flag_occupancy, flag_slot, project_state,
-    read_flag, read_state)
+    apply_flag_writes, check_flag_occupancy, check_session_carrier,
+    flag_slot, project_state, read_flag, read_state)
 from deterline.storyline.state import QuestMachine  # noqa: E402
 from tests.test_storyline_states import FLAG_V2, MAIN_V2, _defn  # noqa: E402
 
@@ -99,6 +99,59 @@ class TestFlagSlotMapping(unittest.TestCase):
         # 空带无引用
         self.assertEqual(check_flag_occupancy(520), [])
         self.assertEqual(check_flag_occupancy(999), [])
+
+
+class TestSessionCarrier(unittest.TestCase):
+    """2026-11-28 实机窗口：数组长度 513（0..512），520 读取崩溃——
+    session 载体改为 scr_load 清零白名单（361/362）。"""
+
+    def test_array_bound_513(self):
+        self.assertEqual(projection.RUNTIME_FLAG_MAX, 512)
+        for fid in (513, 520, 999):
+            with self.assertRaises(errors.ValidationError) as cm:
+                check_session_carrier(fid)
+            self.assertIn("越界", str(cm.exception))
+            self.assertIn("513", str(cm.exception))
+
+    def test_whitelisted_carriers(self):
+        self.assertEqual(sorted(projection.SESSION_CARRIER_FLAGS), [361, 362])
+        for fid in (361, 362):
+            notes = check_session_carrier(fid)
+            self.assertTrue(any("scr_load" in n for n in notes), notes)
+
+    def test_excluded_neighbours_documented(self):
+        for fid in (94, 360, 363, 364):
+            notes = check_session_carrier(fid)
+            self.assertTrue(notes, fid)
+        self.assertIn("SCR_TEXT", check_session_carrier(94)[0])
+        self.assertIn("ambientrain", check_session_carrier(360)[0])
+
+    def test_in_range_non_whitelist_is_persisted(self):
+        notes = check_session_carrier(498)
+        self.assertIn("持久区", notes[0])
+        self.assertIn("非 session", notes[0])
+
+    def test_live_slot_prefers_newer_file9(self):
+        # 2026-11-28 实机窗口：存档点写 file9（file0 是旧档）——投影必须
+        # 跟到最新槽，否则改到过期文件
+        import os
+        import time
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _fixture_save(root, variant=1)
+            f0 = root / "file0"
+            name, nums = projection.file0._parse_file0(f0)
+            nums[29 + 503] = 7
+            p9 = root / "file9"
+            projection.file0._write_file0(p9, name, nums)
+            later = time.time() + 10
+            os.utime(p9, (later, later))
+            self.assertEqual(read_flag(root, 503), 7)
+            before0 = f0.read_bytes()
+            res = apply_flag_writes(root, {503: 3})
+            self.assertEqual(res[503], (7, 3))
+            self.assertEqual(read_flag(root, 503), 3)
+            self.assertEqual(f0.read_bytes(), before0, "file0 不应被改")
 
 
 class TestRoundTripTwoCopies(unittest.TestCase):

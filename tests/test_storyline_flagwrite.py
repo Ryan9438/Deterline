@@ -22,9 +22,10 @@ from deterline.storyline.state import QuestMachine  # noqa: E402
 from tests.test_storyline_states import (  # noqa: E402
     FLAG_V2, MAIN_V2, _defn)
 
-# 会话载体夹具：flag 520（空带）+ delivered talk enter code 4
+# 会话载体夹具：flag 361（scr_load 清零的 session 槽）+ delivered talk
+# enter code 4（2026-11-28 实机窗口：520 读取崩溃，载体改 361）
 SESSION_CARRIER = MAIN_V2.replace(
-    "patch_id: det_t1", "patch_id: det_t1\nflag_id: 520").replace(
+    "patch_id: det_t1", "patch_id: det_t1\nflag_id: 361").replace(
     "    require: carrying", "    require: carrying\n    code: 4")
 
 
@@ -35,7 +36,32 @@ class TestResolveFlagWrites(unittest.TestCase):
         writes = resolve_flag_writes(_defn(SESSION_CARRIER))
         self.assertEqual(writes, [{"npc": "receiver", "state": "delivered",
                                    "code": 4, "require": "carrying",
-                                   "line": "global.flag[520] = 4;"}])
+                                   "line": "global.flag[361] = 4;"}])
+
+    def test_refuses_out_of_range_carrier(self):
+        # 2026-11-28 实机：数组 0..512，513+ 读崩溃——520 不再是载体
+        d = _defn(SESSION_CARRIER)
+        d["flag_id"] = 520
+        with self.assertRaises(StorylineError) as cm:
+            resolve_flag_writes(d)
+        self.assertIn("不是已验证的 session 载体", str(cm.exception))
+
+    def test_refuses_persisted_carrier(self):
+        # 0..511 会随存档往返（非 session 语义）；498 静态零引用也不行
+        d = _defn(SESSION_CARRIER)
+        d["flag_id"] = 498
+        with self.assertRaises(StorylineError) as cm:
+            resolve_flag_writes(d)
+        self.assertIn("不是已验证的 session 载体", str(cm.exception))
+
+    def test_accepts_both_whitelisted_carriers(self):
+        from deterline.storyline import projection
+        self.assertEqual(sorted(projection.SESSION_CARRIER_FLAGS), [361, 362])
+        for fid in (361, 362):
+            d = _defn(SESSION_CARRIER)
+            d["flag_id"] = fid
+            writes = resolve_flag_writes(d)
+            self.assertEqual(writes[0]["line"], f"global.flag[{fid}] = 4;")
 
     def test_require_surfaced_for_guard_divergence(self):
         # R-161720 P2：产物写入不受 require 门控——receipt 必须可见守卫声明
@@ -53,7 +79,7 @@ class TestResolveFlagWrites(unittest.TestCase):
         self.assertIn("flag_id", str(cm.exception))
 
     def test_refuses_occupied_flag(self):
-        text = SESSION_CARRIER.replace("flag_id: 520", "flag_id: 509")
+        text = SESSION_CARRIER.replace("flag_id: 361", "flag_id: 509")
         with self.assertRaises(StorylineError) as cm:
             resolve_flag_writes(_defn(text))
         self.assertIn("被游戏代码占用", str(cm.exception))
@@ -96,7 +122,7 @@ class TestResolveFlagWrites(unittest.TestCase):
     def test_refuses_no_writes(self):
         # 有 states/flag 但无任何 code talk enter → 无写入点
         text = MAIN_V2.replace("patch_id: det_t1",
-                               "patch_id: det_t1\nflag_id: 520")
+                               "patch_id: det_t1\nflag_id: 361")
         with self.assertRaises(StorylineError) as cm:
             resolve_flag_writes(_defn(text))
         self.assertIn("无可接线写入点", str(cm.exception))
@@ -204,19 +230,26 @@ class TestStepBlockViewTrack(unittest.TestCase):
             "&& instance_exists(OBJ_WRITER))\n{\n"
             "    OBJ_WRITER.writingy = deterline_wy + "
             "(view_yview[view_current] - deterline_wy0);\n}", block)
+        # 红心位置随框侧：d==0（顶框）→ view+55；d!=0（底框）→ view+210。
+        # 2026-11-28 实机窗口证伪"恒 side 0"假设（底框红心留在框外 155px）。
         self.assertIn(
             "if (id == 7 && instance_exists(obj_choicer))\n{\n"
-            "    obj_choicer.y = view_yview[view_current] + 55;\n}", block)
-        # 无状态变量条件（矩阵口径：条件只用 id/instance_exists 族）
+            "    obj_choicer.y = view_yview[view_current] + 55 + "
+            "155 * (obj_choicer.d != 0);\n}", block)
+        # 无状态变量条件（矩阵口径：条件只用 id/instance_exists 族；
+        # d 只做布尔算术，不门控 create）
         self.assertNotIn("if (deterline_", block)
         self.assertNotIn("if (global.flag", block)
+        self.assertNotIn("if (obj_choicer.d", block)
 
     def test_choice_block_view_track(self):
         from deterline.cmds.npc import _build_npc_choice_block
         block = _build_npc_choice_block(9, "ck", "yk", "nk", 0, 0, range_=60,
                                         typer=5, view_track=True)
         self.assertIn("deterline_wy = OBJ_WRITER.writingy;", block)
-        self.assertIn("obj_choicer.y = view_yview[view_current] + 55;", block)
+        self.assertIn(
+            "obj_choicer.y = view_yview[view_current] + 55 + "
+            "155 * (obj_choicer.d != 0);", block)
         # 默认（不传）选择块不含捕获
         plain = _build_npc_choice_block(9, "ck", "yk", "nk", 0, 0, range_=60,
                                         typer=5)
