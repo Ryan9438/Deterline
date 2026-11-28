@@ -27,6 +27,13 @@ def _storyline_geometry_data_win(args, parser, game_file):
         sys.exit(rc)
 
 
+def _storyline_contract_any(args, parser, target):
+    # 17 号 A03：作者合同自描述（纯函数，无 UTMT/无游戏）
+    rc = storyline.cmd_storyline_contract(json_out=args.json)
+    if rc:
+        sys.exit(rc)
+
+
 def _storyline_build_any(args, parser, target):
     # any 路由（对齐 recovery 执行入口）：自解析游戏文件 + 自管 game_edit
     # 上下文——产物指纹/O7 差异必须在上下文**退出**（批量提交落盘）之后读取，
@@ -969,6 +976,7 @@ COMMANDS = {
     "recovery-clean": {"any": _recovery_clean},
     "md5": {"any": _md5},
     "storyline-plan": {"data_win": _storyline_plan_data_win},
+    "storyline-contract": {"any": _storyline_contract_any},
     "storyline-geometry": {"data_win": _storyline_geometry_data_win},
     "storyline-build": {"any": _storyline_build_any},
     "storyline-apply": {"any": _storyline_apply_any},

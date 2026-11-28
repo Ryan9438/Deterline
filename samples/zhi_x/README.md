@@ -20,6 +20,7 @@ storyline-start --dir /path/to/game.ios            # 环境诊断 + 路由（只
 cp samples/zhi_x/defn_v2_min.yaml my_story.yaml    # 复制最小样例
 # 编辑 my_story.yaml（patch_id 必须换成你自己的；文本/坐标/房间按需）
 storyline-plan  --value my_story.yaml --dir /path/to/game.ios
+storyline-geometry --value my_story.yaml --dir /path/to/game.ios  # 固体可达性参考（tile 墙未建模）
 storyline-build --value my_story.yaml --workspace my_ws --dir /path/to/game.ios
 storyline-apply --value my_story.yaml --workspace my_ws --dir /path/to/game.ios --commit
 storyline-undo  --value my_story.yaml --dir /path/to/game.ios   # 前态撤销
@@ -75,7 +76,8 @@ storyline-build   --value a.yaml --value2 b.yaml --workspace combo_ws --dir /pat
   FATAL ERROR；0..511 会随存档往返。session 载体用 scr_load 强制清零的
   361/362（本样例 361）；`--flag-write` 白名单外 fail-closed。
 - **CJK 长行**：writer 的自动换行对全角字符不达阈值；长句用 `&` 显式
-  换行（本样例 yes_text 已加）。
+  换行（本样例 yes_text 已加）。17 号起构建期自动折行（`_wrap_text_for_box`，
+  typer31 23 字符/行；不超宽文本零改动，build.json `text_wrap.changed` 可查）。
 - **NPC 与存档星间距**：NPC 触发半径 60 覆盖存档星会堵塞存档交互；
   requester 已从 (100,200) 移到 (220,280)。
 

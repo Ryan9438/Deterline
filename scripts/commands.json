@@ -854,6 +854,18 @@
       ]
     },
     {
+      "action": "storyline-contract",
+      "group": "safety",
+      "verify": "sandbox",
+      "summary": "支线编排·作者合同自描述（17 号 A03.31/A03.40）：从合同常量导出 v2 字段集/必需项/状态块/flag 边界（0..512）/session 载体（361/362）/prompt 行数/code 域与最小示例；纯函数——无 UTMT、无游戏文件、零写盘；作者工具与 CLI 共享同一来源",
+      "example": "storyline-contract --json",
+      "notes": [
+        "输出 schema deterline.storyline-contract/v1；字段集直接来自 storyline.__init__ 常量（不复制手写 schema）",
+        "flag 边界与 session 载体含 2026-11-28 实机窗口结论（数组 513；520 读取崩溃）",
+        "最小示例可通过 storyline-plan 直接验证（需自备游戏数据）"
+      ]
+    },
+    {
       "action": "storyline-build",
       "group": "safety",
       "verify": "sandbox",

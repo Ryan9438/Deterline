@@ -406,6 +406,62 @@ def cmd_storyline_geometry(game_file: Path, defn_path: str,
         return 1
 
 
+def cmd_storyline_contract(json_out: bool = False) -> int:
+    """作者合同自描述（17 号 A03.31/A03.40；纯函数，无 UTMT/无游戏）。
+
+    字段集/约束/默认/flag 边界/文本与状态合同直接从合同常量导出——作者
+    工具与 CLI 共享同一来源，不复制一份手写 schema。
+    """
+    p = _pkg()
+    from . import projection
+    data = {
+        "schema": "deterline.storyline-contract/v1",
+        "versions": ["v1", "v2"],
+        "v2": {
+            "top_fields": sorted(p.V2_TOP_FIELDS),
+            "required_top": ["schema", "patch_id", "rooms", "npcs", "order"],
+            "npc_fields": sorted(p.V2_NPC_FIELDS),
+            "door_fields": sorted(p.V2_DOOR_FIELDS),
+            "order_kinds": sorted(p.V2_ORDER_KINDS),
+            "state_fields": sorted(p.V2_STATE_FIELDS),
+            "state_enter_fields": sorted(p.V2_STATE_ENTER_FIELDS),
+            "state_persistence": sorted(p.V2_STATE_PERSISTENCE),
+            "flag_range": list(p.V2_FLAG_RANGE),
+            "session_carriers": sorted(projection.SESSION_CARRIER_FLAGS),
+            "prompt_max_lines": p.NPC_PROMPT_MAX_LINES,
+            "code_range": [0, 999],
+            "choice_marker": "\\\\C",
+            "cjk_contract": "cjk: true 时正文可含全角；false 时全定义 ASCII",
+            "semantic": "canonical 排序语义指纹；映射书写序不进指纹",
+        },
+        "examples": {
+            "minimal_v2": (
+                "schema: deterline.storyline/v2\n"
+                "patch_id: my_patch\n"
+                "rooms:\n  start: room_ruins1\n"
+                "npcs:\n  n1:\n    room: start\n"
+                "    object: obj_npc_marker\n    x: 220\n    y: 280\n"
+                "    prompt: \"* Hello./%%\"\n"
+                "order:\n  - npc:n1\n"
+            ),
+        },
+    }
+    if json_out:
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+    else:
+        print("--- storyline-contract（deterline.storyline-contract/v1） ---")
+        v = data["v2"]
+        print(f"  版本: {', '.join(data['versions'])}")
+        print(f"  v2 顶层字段: {v['top_fields']}")
+        print(f"  必需: {v['required_top']}")
+        print(f"  npc 字段: {v['npc_fields']}")
+        print(f"  门字段: {v['door_fields']}")
+        print(f"  order 种类: {v['order_kinds']}；状态字段: {v['state_fields']}")
+        print(f"  flag 范围: {v['flag_range']}；session 载体: {v['session_carriers']}")
+        print(f"  prompt 行数: {v['prompt_max_lines']}；code: {v['code_range']}")
+    return 0
+
+
 def _parse_diff_categories(diff_output: str) -> dict:
     """解析 O7 --detail 输出（R14 P1-1 对齐真实形态）。
 

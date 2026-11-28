@@ -37,7 +37,7 @@ python install.py --yes       # 配合以上命令自动确认所有提示
 ## 命令总表（全量 · 自动生成）
 
 <!-- BEGIN generated:commands (SSOT: scripts/commands.json · python3 tools/gen_docs.py 生成，勿手改) -->
-> 全量 100 个命令 · 版本 2.6.0-rc6 · 由 `scripts/commands.json` 生成（改命令表 → 改 json → `python3 tools/gen_docs.py`）
+> 全量 101 个命令 · 版本 2.6.0-rc6 · 由 `scripts/commands.json` 生成（改命令表 → 改 json → `python3 tools/gen_docs.py`）
 > 验证级别（验收总原则，见 AUDIT_2026-11-07/01-ROADMAP §六）：**static** = 反编译/代码审查 · **sandbox** = 沙箱副本注入实测 · **in-game** = 游戏内启动实测
 
 ### 📁 存档编辑 — --file ini / --file file0，零依赖立即可用
@@ -242,6 +242,7 @@ python install.py --yes       # 配合以上命令自动确认所有提示
 | `experiment-restore --value "test1"` | 从命名快照恢复（⚠️ 覆盖 game.ios + file0） | static |
 | `storyline-plan --value storyline.yaml --dir /path/game.ios --json` | 支线编排·只读计划（12 §C2）：解析版本化 YAML 定义（deterline.storyline/v1，严格封闭字段集/重复键拒绝/ASCII 合同）→ 房间/对象/goto 预解析 + 期望资源集 + flag 独占区冲突诊断——错房/歧义/冲突/缺字在写目标前拒绝；--json 输出 deterline.storyline-plan/v1；零写盘 | sandbox |
 | `storyline-geometry --value storyline.yaml --dir /path/game.ios --json` | 支线编排·只读固体可达性参考（17 号 B01）：逐房间实例几何（obj_solid*/obj_sdl/obj_sdr 的 sprite bbox）→ 4px 格图 + 玩家半径膨胀 → 从入房 spawn BFS → 门（80）/NPC（range）触发圈内可达自由格；输出 deterline.storyline-geometry/v1；unreachable/on_solid → exit 1。**仅建模固体实例**——本基线墙体多为 tile/背景碰撞，未建模；通过不等于实机可达（2026-11-28 样例门问题由实机发现，本命令不冒充判据） | sandbox |
+| `storyline-contract --json` | 支线编排·作者合同自描述（17 号 A03.31/A03.40）：从合同常量导出 v2 字段集/必需项/状态块/flag 边界（0..512）/session 载体（361/362）/prompt 行数/code 域与最小示例；纯函数——无 UTMT、无游戏文件、零写盘；作者工具与 CLI 共享同一来源 | sandbox |
 | `storyline-build --value storyline.yaml --workspace det_demo --dir /path/game.ios [--flag-write] [--view-track]` | 支线编排·工作区构建（12 §C3）：plan → 有名工作区构建（域生成器 npc-choice）→ 基线 vs 产物 O7 结构化差异 → 与计划期望资源集比对（未声明变更拒绝出候选）→ 构建回执（fingerprint/声明差异）；构建期间仅写工作区。--flag-write（包 18 候选，默认禁用）接运行时旗标载体写入：talk npc 触发无条件写 flag_id 槽（session 载体白名单 361/362；占用/持久化/选择 npc/多 code enter fail-closed 拒绝；2026-11-28 实机窗口已验）。--view-track（包 20 候选，默认禁用）滚屏修复方向 B：文字/红心与框同视图参考（自校准捕获+逐帧跟踪；红心按 dialoguer.side 置 55/210；单轴纵滚房间/同房单 npc 限定；2026-11-28 实机四场景已验） | sandbox |
 | `storyline-apply --value storyline.yaml --workspace det_demo --dir /path/game.ios --commit` | 支线编排·整包应用（12 §C4）：构建回执核对 → 幂等（同 ID 同内容且目标==after → 已应用 no-op）/ 同 ID 不同内容或目标漂移拒绝 → EditPlan 事务层整包应用 → 回执落盘 .deterline/storyline/<patch_id>/receipt.json；中断交给恢复分类（journal 复用方案 A） | sandbox |
 | `storyline-undo --value storyline.yaml --dir /path/game.ios --json` | 支线编排·前态撤销（16 号计划包 25）：读应用回执 → 拒绝链（无回执/目标被修改/备份缺席——全部保留目标与回执）→ 按 before 指纹匹配备份（.bak/.bak.<ts> 最新优先，不按'最新备份'猜）→ 恢复并原子更新回执（status=undone）；已撤销 = no-op | sandbox |
@@ -264,6 +265,9 @@ python install.py --yes       # 配合以上命令自动确认所有提示
 > ⚠️ `storyline-geometry`: 门触发半径取 obj_deterline_door_Step_0 的 point_distance < 80；NPC 取 range
 > ⚠️ `storyline-geometry`: unmodeled（无固体/无入房 spawn）不冒充通过；实机验证仍是最终判据
 > ⚠️ `storyline-geometry`: 只读：不写计划/工作区/回执
+> ⚠️ `storyline-contract`: 输出 schema deterline.storyline-contract/v1；字段集直接来自 storyline.__init__ 常量（不复制手写 schema）
+> ⚠️ `storyline-contract`: flag 边界与 session 载体含 2026-11-28 实机窗口结论（数组 513；520 读取崩溃）
+> ⚠️ `storyline-contract`: 最小示例可通过 storyline-plan 直接验证（需自备游戏数据）
 > ⚠️ `storyline-build`: 需要 --workspace（构建工作区名）；产物 = .deterline/<file>/<ws>/<file>
 > ⚠️ `storyline-build`: O7 差异类别超出计划声明（STR add/CODEF/INST add）→ 拒绝（deterline.storyline-build/v1）
 > ⚠️ `storyline-build`: 中断不触原文件——失败只留可识别临时材料
