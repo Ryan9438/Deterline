@@ -356,7 +356,12 @@ def cmd_experiment_restore(save_dir: Path, tag: str) -> None:
             edits[ini] = snapshot
             break
     # 17 号 B04：槽位快照写回 live 槽（快照名仍按 file0/file9 原槽名找）
-    live = file0.find_live_save_path(save_dir) or (save_dir / "file0")
+    live = file0.find_live_save_path(save_dir)
+    if live is None:
+        # 无任何槽位时 fail-closed（写入前拒绝）：不得回退 file0 并凭空建槽
+        raise errors.ValidationError(
+            f"存档目录无 live 存档槽（file0/file9 均不存在）: {save_dir}——"
+            "experiment-restore 拒绝写槽位")
     slot_order = [live.name] + [s for s in file0.SAVE_SLOT_CANDIDATES
                                 if s != live.name]
     for slot in slot_order:
@@ -525,7 +530,9 @@ def _collect_backup_entries(save_dir: Path | None, dir_override: str | None = No
                                            "backup": p.name[len(bak_prefix):],
                                            "dir": str(save_dir)})
         live_slot = file0.find_live_save_path(save_dir)
-        live_name = live_slot.name if live_slot is not None else "file0"
+        live_name = live_slot.name if live_slot is not None else None
+        # B04 复核残余：无 live 槽时两槽备份/快照均无恢复提示，不得伪造 live=file0
+        no_live_note = "（无 live 槽（file0/file9 均不存在）；不提供恢复提示）"
         bases = [(slot, "file0" if slot == live_name else None)
                  for slot in file0.SAVE_SLOT_CANDIDATES]
         bases.append(("undertale.ini", "ini"))
@@ -540,8 +547,9 @@ def _collect_backup_entries(save_dir: Path | None, dir_override: str | None = No
                 if key is not None:
                     restore = {"cmd": "undo", "value": key, "dir": str(save_dir)}
                 elif is_slot:
-                    note = (f"（非 live 槽备份，当前 live={live_name}；"
-                            "undo 只针对 live 槽，不提供恢复提示）")
+                    note = no_live_note if live_name is None else (
+                        f"（非 live 槽备份，当前 live={live_name}；"
+                        "undo 只针对 live 槽，不提供恢复提示）")
                 if p.name == base + ".bak":
                     if restore is not None:
                         add("bak-latest", p, restore, slot=base if is_slot else None)
@@ -566,10 +574,13 @@ def _collect_backup_entries(save_dir: Path | None, dir_override: str | None = No
                              if game_dir is not None else None)
                 if game_snap is not None and game_snap.is_file():
                     if is_slot and base != live_name:
-                        add("named-snapshot", p, None,
-                            note=(f"（非 live 槽快照，当前 live={live_name}；"
-                                  "experiment-restore 优先 live 同名快照，"
-                                  "不提供该快照的恢复提示）"))
+                        if live_name is None:
+                            snap_note = no_live_note
+                        else:
+                            snap_note = (f"（非 live 槽快照，当前 live={live_name}；"
+                                         "experiment-restore 优先 live 同名快照，"
+                                         "不提供该快照的恢复提示）")
+                        add("named-snapshot", p, None, note=snap_note)
                     else:
                         add("named-snapshot", p, {
                             "cmd": "experiment-restore", "value": tag,
@@ -596,6 +607,46 @@ def _entry_restore_hint(entry: dict) -> str:
     if restore.get("dir"):
         hint += f' --dir "{restore["dir"]}"'
     return hint
+
+
+def _prune_group_key(entry: dict) -> tuple:
+    """backup-prune 归档分组内部键。
+
+    restore 行按 (undo value, dir) 分组；非 live 槽（restore=None）按
+    (None, slot, 目录) 分组——内部键不直接对外输出（JSON key / CLI 提示
+    不出现伪 key 或 slot:*）。
+    """
+    restore = entry.get("restore") or {}
+    if restore.get("value") is not None:
+        return (restore.get("value"), restore.get("dir"))
+    slot = entry.get("slot")
+    parent = str(Path(entry["path"]).parent)
+    if slot:
+        return (None, slot, parent)
+    return (None, None, parent)
+
+
+def _prune_key_display(group_key: tuple) -> tuple:
+    """内部组键 → (对外 key 展示, 非 live 槽名或 None)。"""
+    if group_key[0] is not None:
+        return group_key[0], None
+    slot = group_key[1] if len(group_key) > 2 else None
+    if slot:
+        return f"非 live 槽 {slot}", slot
+    return None, None
+
+
+def _parse_archive_backup_ts(path: str, slot: str | None) -> str | None:
+    """从归档文件名 `<slot>.bak.<ts>` 解析备份时间戳。"""
+    name = Path(path).name
+    if slot:
+        marker = f"{slot}.bak."
+        if name.startswith(marker):
+            return name[len(marker):] or None
+    if ".bak." in name:
+        ts = name.rsplit(".bak.", 1)[1]
+        return ts or None
+    return None
 
 
 def cmd_backup_index(save_dir: Path | None, dir_override: str | None = None,
@@ -715,22 +766,18 @@ def cmd_backup_prune(save_dir: Path | None, dir_override: str | None = None,
         bucket["bytes"] += entry.get("size_bytes") or 0
         total_bytes += entry.get("size_bytes") or 0
 
-    # 归档按目标键分组（undo key + 作用域目录）
+    # 归档按目标键分组（restore 行 = undo key + 作用域目录；非 live 槽 =
+    # (None, slot, 目录) 内部键——不泄漏 slot:* 伪 key）
     groups: dict[tuple, list[dict]] = {}
     latest_rows: dict[tuple, dict] = {}
     for entry in entries:
         restore = entry.get("restore") or {}
         if entry["kind"] == "bak-archive" or (
                 entry["kind"] == "system-info" and "backup" in restore):
-            key = (restore.get("value") or (
-                f"slot:{entry['slot']}" if entry.get("slot") else None),
-                restore.get("dir"))
+            key = _prune_group_key(entry)
             groups.setdefault(key, []).append(entry)
         elif entry["kind"] == "bak-latest":
-            key = (restore.get("value") or (
-                f"slot:{entry['slot']}" if entry.get("slot") else None),
-                restore.get("dir"))
-            latest_rows[key] = entry
+            latest_rows[_prune_group_key(entry)] = entry
 
     deletions: list[dict] = []
     duplicate_groups: list[dict] = []
@@ -749,11 +796,12 @@ def cmd_backup_prune(save_dir: Path | None, dir_override: str | None = None,
                 # 实际不可达性极高：采集端 add() 刚 stat 成功）
                 ns_by_path[entry["path"]] = 1 << 62
     for key, rows in sorted(groups.items(), key=lambda kv: str(kv[0])):
+        group_display_key, group_slot = _prune_key_display(key)
         rows = sorted(rows,
                       key=lambda e: (ns_by_path.get(e["path"], 0), str(e["path"])),
                       reverse=True)
         # 内容重复统计（同组 sha 相同，保留最新一份）——B P2-1 修正：
-        # 统计必须在删除集成型之后做第二遍（此前 deletion_paths 在同组
+        # 统计必须在删除集构建之后做第二遍（此前 deletion_paths 在同组
         # 删除集构建之前快照，reclaimable_bytes 恒为 0）
         by_sha: dict[str, list[dict]] = {}
         for row in rows:
@@ -768,18 +816,42 @@ def cmd_backup_prune(save_dir: Path | None, dir_override: str | None = None,
                 protected_skipped += 1
                 continue
             deleted_here.add(row["path"])
-            deletions.append({
-                "path": row["path"], "key": key[0], "dir": key[1],
-                "backup_ts": (row.get("restore") or {}).get("backup"),
-                "size_bytes": row.get("size_bytes") or 0,
-                "sha256": row.get("sha256"),
-                "reason": (f"超出 --keep-archives {keep_archives} 窗口"
-                           f"（第 {index + 1} 新）"),
-            })
+            restore = row.get("restore") or {}
+            if restore.get("value") is not None:
+                row_key = restore.get("value")
+                row_dir = restore.get("dir")
+                backup_ts = restore.get("backup")
+                deletion = {
+                    "path": row["path"], "key": row_key, "dir": row_dir,
+                    "backup_ts": backup_ts,
+                    "size_bytes": row.get("size_bytes") or 0,
+                    "sha256": row.get("sha256"),
+                    "reason": (f"超出 --keep-archives {keep_archives} 窗口"
+                               f"（第 {index + 1} 新）"),
+                }
+            else:
+                # 非 live 槽归档：没有真实 restore；key 置 None，用 slot 字段
+                # 与文件名解析的 backup_ts 说明，不输出伪 key/slot:*
+                row_slot = row.get("slot") or (
+                    key[1] if len(key) > 2 else None)
+                row_dir = key[2] if len(key) > 2 else str(
+                    Path(row["path"]).parent)
+                deletion = {
+                    "path": row["path"], "key": None,
+                    "slot": row_slot, "dir": row_dir,
+                    "backup_ts": _parse_archive_backup_ts(
+                        row["path"], row_slot),
+                    "restore_hint": None,
+                    "size_bytes": row.get("size_bytes") or 0,
+                    "sha256": row.get("sha256"),
+                    "reason": (f"超出 --keep-archives {keep_archives} 窗口"
+                               f"（第 {index + 1} 新）"),
+                }
+            deletions.append(deletion)
         for sha, same in by_sha.items():
             if len(same) > 1:
-                duplicate_groups.append({
-                    "key": key[0], "sha256": sha[:16] + "…",
+                dup_group = {
+                    "key": group_display_key, "sha256": sha[:16] + "…",
                     "count": len(same),
                     # 只计真正进入删除集的份数（A P3-2：窗口内重复不虚报；
                     # journal 保护跳过未进 deleted_here，同样不计）
@@ -787,7 +859,10 @@ def cmd_backup_prune(save_dir: Path | None, dir_override: str | None = None,
                                              for r in same[1:]
                                              if r["path"] in deleted_here),
                     "keep_path": same[0]["path"],
-                })
+                }
+                if group_slot is not None:
+                    dup_group["slot"] = group_slot
+                duplicate_groups.append(dup_group)
 
     kept_counts = {}
     for kind in ("bak-latest", "named-snapshot", "workspace-copy",
@@ -847,14 +922,17 @@ def cmd_backup_prune(save_dir: Path | None, dir_override: str | None = None,
                 except OSError as exc:
                     failures.append(f"移动失败: {src}（{exc}）")
                     continue
-                moved.append({
+                moved_entry = {
                     "original_path": row["path"], "moved_to": str(dest),
                     "sha256": row.get("sha256"),
                     "undo_key": row.get("key"),
                     "backup_ts": row.get("backup_ts"),
                     "size_bytes": row.get("size_bytes"),
                     "reason": row.get("reason"),
-                })
+                }
+                if row.get("slot") is not None:
+                    moved_entry["slot"] = row["slot"]
+                moved.append(moved_entry)
             if moved:
                 manifest_path = pruned_dir / "manifest.json"
                 transactions._write_json_atomic(manifest_path, {  # noqa: SLF001 同包私有复用（原子写）
@@ -900,6 +978,8 @@ def cmd_backup_prune(save_dir: Path | None, dir_override: str | None = None,
                     print(f"    undo --value {m['undo_key']}"
                           + (f" --backup {m['backup_ts']}" if m.get("backup_ts") else "")
                           + " 将随之失效")
+                elif m.get("slot") is not None:
+                    print("    非 live 槽归档（undo 只针对 live 槽，不提供恢复提示）")
             for f in failures:
                 print(f"  ✗ {f}")
             if manifest_path:
@@ -950,9 +1030,12 @@ def cmd_backup_prune(save_dir: Path | None, dir_override: str | None = None,
             else:
                 print(f'    rm "{target_text}"')
             print(f"      {d['reason']} | {d['size_bytes'] / 1e6:.0f}MB"
-                  f" sha={_fmt_short_sha(d['sha256'])}"
-                  f" | undo --value {d['key']} --backup {d['backup_ts']} "
-                  f"将随之失效")
+                  f" sha={_fmt_short_sha(d['sha256'])}", end="")
+            if d.get("key"):
+                print(f" | undo --value {d['key']} --backup {d['backup_ts']} "
+                      "将随之失效")
+            else:
+                print(" | 非 live 槽归档（undo 只针对 live 槽，不提供恢复提示）")
     else:
         print("  无超窗归档——无可清理建议")
     if protected_skipped:

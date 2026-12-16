@@ -12,6 +12,7 @@
 
 import hashlib
 import json
+import stat
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
@@ -100,7 +101,7 @@ class WorkbenchState:
         for child in children:
             if child.name.startswith("."):
                 continue
-            if not child.is_file():
+            if child.is_symlink():
                 continue
             entry = self._entry(child)
             if entry is not None:
@@ -110,8 +111,10 @@ class WorkbenchState:
     @staticmethod
     def _entry(path: Path):
         try:
-            st = path.stat()
+            st = path.lstat()
         except OSError:
+            return None
+        if not stat.S_ISREG(st.st_mode):
             return None
         return {"name": path.name, "size": st.st_size, "mtime": st.st_mtime}
 
@@ -167,6 +170,9 @@ class WorkbenchState:
             if name != self.root.name:
                 raise PermissionError(
                     f"file 模式只能访问已打开文件 {self.root.name!r}（收到 {name!r}）")
+            if self.root.is_symlink():
+                raise errors.ValidationError(
+                    f"符号链接不支持读取: {self.root.name}")
             if not self.root.is_file():
                 raise errors.NotFoundError(f"文件不存在: {name}")
             return name, self.root
@@ -330,14 +336,18 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
         try:
             length = int(header)
         except (TypeError, ValueError):
-            raise _HttpError(400, "Content-Length 不合法")
+            raise _HttpError(
+                400, "Content-Length 不合法", code="invalid_content_length")
         if length < 0:
-            raise _HttpError(400, "Content-Length 不合法")
+            raise _HttpError(
+                400, "Content-Length 不合法", code="invalid_content_length")
         if length > MAX_BODY:
-            raise _HttpError(413, "请求体超过 2MB 上限")
+            raise _HttpError(
+                413, "请求体超过 2MB 上限", code="body_too_large")
         data = self.rfile.read(length)
         if len(data) != length:
-            raise _HttpError(400, "请求体不完整")
+            raise _HttpError(
+                400, "请求体不完整", code="incomplete_body")
         return data
 
     def _read_json(self) -> dict:
@@ -358,6 +368,71 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
         if "\x00" in decoded or "\\" in decoded or ".." in decoded:
             raise _HttpError(400, "路径遍历或非法路径被拒绝")
 
+    def _bound_port(self):
+        try:
+            return self.server.server_address[1]
+        except (AttributeError, IndexError, TypeError):
+            return None
+
+    def _host_header_allowed(self, raw) -> bool:
+        if not isinstance(raw, str):
+            return False
+        host = raw.strip()
+        if not host or any(ch in host for ch in ("/", "\\", "@", "?", "#", " ")):
+            return False
+        try:
+            parsed = urlsplit("//" + host)
+            hostname = parsed.hostname
+            port = parsed.port
+        except ValueError:
+            return False
+        if parsed.username is not None or parsed.password is not None:
+            return False
+        if parsed.path or parsed.query or parsed.fragment:
+            return False
+        if hostname not in ("127.0.0.1", "localhost"):
+            return False
+        if port is not None and port != self._bound_port():
+            return False
+        return True
+
+    def _origin_header_allowed(self, raw) -> bool:
+        if not isinstance(raw, str):
+            return False
+        origin = raw.strip()
+        if not origin or origin.lower() == "null":
+            return False
+        try:
+            parsed = urlsplit(origin)
+            port = parsed.port
+        except ValueError:
+            return False
+        if parsed.scheme not in ("http", "https"):
+            return False
+        if parsed.username is not None or parsed.password is not None:
+            return False
+        if parsed.hostname not in ("127.0.0.1", "localhost"):
+            return False
+        if parsed.path not in ("", "/") or parsed.query or parsed.fragment:
+            return False
+        if port is not None and port != self._bound_port():
+            return False
+        return True
+
+    def _validate_request_origin(self):
+        hosts = self.headers.get_all("Host") or []
+        if len(hosts) != 1 or not self._host_header_allowed(hosts[0]):
+            raise _HttpError(
+                403,
+                "Host 头必须是本机回环（127.0.0.1 或 localhost，端口须与"
+                "工作台一致），已拒绝",
+                code="invalid_host")
+        origins = self.headers.get_all("Origin") or []
+        for raw in origins:
+            if not self._origin_header_allowed(raw):
+                raise _HttpError(
+                    403, "Origin 头必须是本机回环来源，已拒绝", code="invalid_origin")
+
     # -- dispatch -----------------------------------------------------------
 
     def do_GET(self):
@@ -366,8 +441,40 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         self._dispatch_post()
 
+    def do_PUT(self):
+        self._dispatch_not_allowed("PUT")
+
+    def do_DELETE(self):
+        self._dispatch_not_allowed("DELETE")
+
+    def do_OPTIONS(self):
+        self._dispatch_not_allowed("OPTIONS")
+
+    def do_PATCH(self):
+        self._dispatch_not_allowed("PATCH")
+
+    def _dispatch_not_allowed(self, method: str):
+        try:
+            self._validate_request_origin()
+            self._reject_traversal()
+        except _HttpError as exc:
+            payload = {"ok": False, "error": str(exc)}
+            if exc.code:
+                payload["code"] = exc.code
+            self._send_json(exc.status, payload)
+            return
+        except Exception as exc:
+            self._send_json(500, {"ok": False, "error": f"内部错误: {exc}"})
+            return
+        self._send_json(405, {
+            "ok": False,
+            "error": f"方法不允许: {method}（工作台仅支持 GET 与 POST）",
+            "code": "method_not_allowed",
+        })
+
     def _dispatch_get(self):
         try:
+            self._validate_request_origin()
             self._reject_traversal()
             state = self._state()
             raw_path = urlsplit(self.path).path
@@ -408,6 +515,7 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
 
     def _dispatch_post(self):
         try:
+            self._validate_request_origin()
             self._reject_traversal()
             state = self._state()
             raw_path = urlsplit(self.path).path
@@ -448,6 +556,11 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
         if "text" not in data or not isinstance(data["text"], str):
             raise _HttpError(400, "text 字段必须是字符串")
         result = core.validate_definition(data["text"])
+        if not result.get("ok") and not result.get("error"):
+            errors_list = result.get("errors") or []
+            result["error"] = (
+                (errors_list[0].get("message") if errors_list else None)
+                or "定义未通过同源校验")
         self._send_json(200, result)
 
     def _handle_export(self):
@@ -459,10 +572,12 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             text = core.serialize_definition(model)
         except errors.ValidationError as exc:
             message = str(exc)
-            field = core._extract_field(message)
-            code = core._classify_message(message)
+            field = getattr(exc, "field", None) or core._extract_field(message)
+            code = getattr(exc, "code", None) or core._classify_message(message)
             self._send_json(200, {
                 "ok": False,
+                "error": message,
+                "stage": code,
                 "errors": [{"code": code, "message": message,
                             "field": field}],
                 "text": None,
@@ -475,13 +590,18 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
                 result.get("model"))
             if normalized_in != normalized_back:
                 result["ok"] = False
-                result["stage"] = "contract"
+                result["stage"] = "shape"
                 result["errors"] = list(result.get("errors") or []) + [{
-                    "code": "contract",
+                    "code": "shape",
                     "message": ("导出回读模型与输入模型的归一化语义不一致——"
                                 "请检查模型是否含未知/缺失字段或值类型漂移"),
                     "field": None,
                 }]
+        if not result.get("ok") and not result.get("error"):
+            errors_list = result.get("errors") or []
+            result["error"] = (
+                (errors_list[0].get("message") if errors_list else None)
+                or "导出模型未通过同源校验")
         result["text"] = text
         self._send_json(200, result)
 
@@ -515,10 +635,36 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             raise _HttpError(500, f"读取文件失败: {exc}")
         self._send_json(200, {"ok": True, **payload})
 
+    @staticmethod
+    def _conflict_snapshot(path: Path):
+        try:
+            if path.is_symlink() or not path.is_file():
+                return None, None
+            data = path.read_bytes()
+        except OSError:
+            return None, None
+        return (hashlib.sha256(data).hexdigest(),
+                data.decode("utf-8", errors="replace"))
+
+    @classmethod
+    def _write_conflict_payload(cls, path: Path, expected: str, exc):
+        """事务层 baseline 不匹配 → 409 冲突载荷；其他写失败返回 None。"""
+        message = str(exc)
+        lowered = message.lower()
+        current_sha, server_text = cls._conflict_snapshot(path)
+        changed = current_sha != expected
+        markers = ("baseline", "已变化", "已取消写入", "changed", "conflict",
+                   "冲突")
+        looks_baseline = any(marker in lowered for marker in markers) \
+            or any(marker in message for marker in ("已变化", "已取消写入", "冲突"))
+        if not changed and not looks_baseline:
+            return None
+        return {"server_sha256": current_sha, "server_text": server_text}
+
     def _handle_file_post(self, state: WorkbenchState):
         if state.mode == "demo":
             raise _HttpError(
-                400,
+                403,
                 "demo 模式禁止写盘（仅离线演示）；请用 --value 打开文件或工程目录",
                 code="demo_mode")
         name = self._query_name()
@@ -538,6 +684,28 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
         text = data.get("text")
         if not isinstance(text, str):
             raise _HttpError(400, "text 字段必须是字符串")
+        validation = core.validate_definition(text)
+        if not validation.get("ok"):
+            errors_list = validation.get("errors") or []
+            first = errors_list[0] if errors_list else {}
+            message = first.get("message") or "定义未通过同源校验"
+            code = first.get("code") or validation.get("stage") or "validation"
+            self._send_json(400, {
+                "ok": False,
+                "error": message,
+                "code": code,
+                "stage": validation.get("stage"),
+                "errors": errors_list,
+            })
+            return
+        if validation.get("read_only") or validation.get("version") == "v1":
+            self._send_json(403, {
+                "ok": False,
+                "error": "read_only：v1 定义只读，工作台不写回 v1 文件"
+                         "（仅可读与迁移预览）",
+                "code": "read_only",
+            })
+            return
         try:
             name, path = state.write_target(name)
         except errors.ValidationError as exc:
@@ -554,27 +722,69 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
                 raise _HttpError(500, f"读取现有文件失败: {exc}")
         current_sha = (hashlib.sha256(current_bytes).hexdigest()
                        if current_bytes is not None else None)
-        expected = data.get("expected_sha256")
-        if expected is not None and expected != current_sha:
-            server_text = None
-            if current_bytes is not None:
-                server_text = current_bytes.decode("utf-8", errors="replace")
-            self._send_json(409, {
-                "ok": False,
-                "conflict": True,
-                "server_sha256": current_sha,
-                "server_text": server_text,
-            })
-            return
         content = text.encode("utf-8")
-        try:
-            transactions.write_one(path, content)
-        except (RuntimeError, OSError, errors.DeterlineError) as exc:
-            self._send_json(500, {
-                "ok": False,
-                "error": f"写回失败（当前工作未受影响，可重试）: {exc}",
-            })
-            return
+        if current_sha is None:
+            # 新文件创建必须显式声明 create_new；存在目标时该标志无意义（忽略）
+            if data.get("create_new") is not True:
+                self._send_json(400, {
+                    "ok": False,
+                    "error": "目标文件不存在；创建新文件需显式传入 "
+                             "create_new: true",
+                    "code": "create_new_required",
+                })
+                return
+            try:
+                transactions.write_one(path, content)
+            except Exception as exc:
+                self._send_json(500, {
+                    "ok": False,
+                    "error": f"写回失败（当前工作未受影响，可重试）: {exc}",
+                })
+                return
+        else:
+            expected = data.get("expected_sha256")
+            if expected is None or (isinstance(expected, str)
+                                    and not expected.strip()):
+                self._send_json(409, {
+                    "ok": False,
+                    "error": "目标文件已存在；写回必须提供 expected_sha256"
+                             "（当前磁盘基线 sha256）",
+                    "code": "expected_sha256_required",
+                })
+                return
+            if not isinstance(expected, str):
+                raise _HttpError(400, "expected_sha256 必须是非空字符串")
+            if expected != current_sha:
+                server_text = (current_bytes.decode("utf-8", errors="replace")
+                               if current_bytes is not None else None)
+                self._send_json(409, {
+                    "ok": False,
+                    "conflict": True,
+                    "error": "写回冲突：磁盘文件已被外部修改（sha256 不匹配）",
+                    "code": "conflict",
+                    "server_sha256": current_sha,
+                    "server_text": server_text,
+                })
+                return
+            try:
+                transactions.write_many(
+                    {path: content}, baselines={path: expected})
+            except Exception as exc:
+                conflict = self._write_conflict_payload(path, expected, exc)
+                if conflict is not None:
+                    self._send_json(409, {
+                        "ok": False,
+                        "conflict": True,
+                        "error": "写回冲突：文件在事务提交前已被修改，已取消写入",
+                        "code": "conflict",
+                        **conflict,
+                    })
+                    return
+                self._send_json(500, {
+                    "ok": False,
+                    "error": f"写回失败（当前工作未受影响，可重试）: {exc}",
+                })
+                return
         digest = hashlib.sha256(content).hexdigest()
         state.active = name
         self._send_json(200, {

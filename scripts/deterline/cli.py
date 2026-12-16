@@ -10,7 +10,7 @@ ACTION_CHOICES = list(command_handlers.COMMANDS)
 
 def main():
     parser = argparse.ArgumentParser(
-        description="UNDERTALE Save Editor — 修改 undertale.ini / file0",
+        description="UNDERTALE Save Editor — 修改 undertale.ini / live 存档槽 (file0/file9 按 mtime)",
         epilog="""
 示例:
   %(prog)s --action get  --key Love
@@ -78,7 +78,7 @@ def main():
   %(prog)s --action verify-instances --file data_win
   %(prog)s --action verify-instances --fix --file data_win
 
-  # Lock LV-derived stats so the game stops recomputing them (writes file0 + patches game scripts)
+  # Lock LV-derived stats so the game stops recomputing them (writes live save slot file0/file9 by mtime + patches game scripts)
   %(prog)s --action set-derived --key HP --value 50
   %(prog)s --action set-derived --key AT --value 99
 

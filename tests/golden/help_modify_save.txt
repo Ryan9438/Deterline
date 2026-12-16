@@ -38,7 +38,7 @@ usage: modify_save.py [-h]
                       [--color COLOR] [--asset-name ASSET_NAME] [--no-runtime]
                       [--port PORT]
 
-UNDERTALE Save Editor — 修改 undertale.ini / file0
+UNDERTALE Save Editor — 修改 undertale.ini / live 存档槽 (file0/file9 按 mtime)
 
 options:
   -h, --help            show this help message and exit
@@ -245,7 +245,7 @@ options:
   modify_save.py --action verify-instances --file data_win
   modify_save.py --action verify-instances --fix --file data_win
 
-  # Lock LV-derived stats so the game stops recomputing them (writes file0 + patches game scripts)
+  # Lock LV-derived stats so the game stops recomputing them (writes live save slot file0/file9 by mtime + patches game scripts)
   modify_save.py --action set-derived --key HP --value 50
   modify_save.py --action set-derived --key AT --value 99
 

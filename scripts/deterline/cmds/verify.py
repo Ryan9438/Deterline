@@ -119,7 +119,7 @@ def cmd_smoke_test(game_file: Path, save_dir: Path | None, room_name: str = "roo
                 标记只认存档目录一个落点（候选目录探测已删除：无内容校验的
                 多候选是假 PASS 洞）。
       restored  pkill 后轮询进程真正消失（SIGTERM 回写竞态）再全量恢复，
-                game.ios/file0/undertale.ini 三件 MD5 与运行前一致。
+                game.ios/live 存档槽（file0/file9）/undertale.ini 三件 MD5 与运行前一致。
     verdict：三段皆 ok → PASS(0)；started ok 而 triggered fail → FAIL(1)
     （真死代码或卡场景）；其余（启动失败/skipped/按键不可用）→ UNVERIFIED(2)
     （未能验证，可重跑）。报告含机器可读行
@@ -153,7 +153,7 @@ def cmd_smoke_test(game_file: Path, save_dir: Path | None, room_name: str = "roo
             print("     DETERLINE_SMOKE_ALLOW_NONSTEAM=1 —— 显式豁免，照常启动。")
 
     # ── 1. 存档作用域（审核席 A P1-2）──
-    # 演练（不启动）绝不碰真实存档：file0/ini 复制到临时目录，后续备份/改写
+    # 演练（不启动）绝不碰真实存档：live 存档槽（file0/file9）/ini 复制到临时目录，后续备份/改写
     # 全部落临时目录；真实启动才必须使用游戏实际读取的存档目录。
     rehearsal_dir: Path | None = None
     if not launch_allowed:
@@ -168,7 +168,7 @@ def cmd_smoke_test(game_file: Path, save_dir: Path | None, room_name: str = "roo
         save_dir = rehearsal_dir
     elif save_dir is None:
         raise errors.ValidationError(
-            "smoke-test 需要存档目录（file0/undertale.ini）——未能定位；"
+            "smoke-test 需要存档目录（live 存档槽 file0/file9 + undertale.ini）——未能定位；"
             "请先确认 UNDERTALE 存档目录存在")
 
     pre_baks = set(p.name for p in game_file.parent.glob(f"{game_file.name}.bak.*"))

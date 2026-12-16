@@ -43,6 +43,17 @@ def main():
         sys.exit(1)
 
     cmd = [sys.executable, str(script)] + args
+    if os.name == "posix":
+        # B P2-4：直接 exec 替换当前进程——Ctrl+C/信号直达 modify_save，
+        # 不产生父进程 KeyboardInterrupt traceback，也不留孤儿监听进程。
+        try:
+            os.execv(sys.executable, cmd)
+        except FileNotFoundError:
+            print("错误: 未找到 Python 解释器。请确保已安装 Python 3.10+。", file=sys.stderr)
+            sys.exit(1)
+        except OSError as exc:
+            print(f"错误: 无法启动核心脚本: {exc}", file=sys.stderr)
+            sys.exit(1)
     try:
         proc = subprocess.run(cmd)
         sys.exit(proc.returncode)

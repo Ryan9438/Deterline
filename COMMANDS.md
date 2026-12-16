@@ -85,6 +85,7 @@ python install.py --yes       # 配合以上命令自动确认所有提示
 > ⚠️ `backup-prune`: 默认预览零删除；--commit（06 §4 执行入口）现场重算删除集 + 可逆移入 pruned/<ts>/ + manifest（purge 真删除见 prune-purge，值守）
 > ⚠️ `backup-prune`: journal 引用的归档被保护跳过并单独计数；双侧定位均失败退出码 2；--commit 拒绝/移动失败退出码 1
 > ⚠️ `backup-prune`: 归档新旧按纳秒级 mtime 排序（backup_file 保留源 mtime，可能与文件名时间戳分叉；同纳秒平局按名字字典序）
+> ⚠️ `backup-prune`: 非 live 槽归档同样按槽/目录分组并清理；无真实 restore 的行用 key=null + slot/backup_ts，不输出伪 key/slot:*，人读提示为「非 live 槽归档（不提供恢复提示）」
 > ⚠️ `backup-prune`: 硬前置：recovery-scan 无 corrupt-journal（口径与 scan 对齐：解析失败/schema 不符/targets 缺失均算损坏）
 > ⚠️ `prune-purge`: 真删除不可逆——删除对象含 manifest 本体，执行前务必预览确认
 > ⚠️ `prune-purge`: manifest 缺失/损坏/schema 不符的批次拒绝并保留（可追溯性保护）
@@ -102,7 +103,7 @@ python install.py --yes       # 配合以上命令自动确认所有提示
 > ⚠️ `recovery-clean`: 现场重分类：aborted-clean（回滚已成功）与全部 before 同判 not-started 可清；aborted-partial 混合分类拒绝
 > ⚠️ `recovery-clean`: 拒绝项不影响其他可清项执行（退出码 1 提示存在拒绝）
 > ⚠️ `recovery-clean`: 退出码：0=无可清项或全部已清；1=存在拒绝项；2=定位失败
-> ⚠️ `backup-index`: 覆盖 game 旁（game.ios/data.win.bak*、game.ios.snap*、.deterline 工作区、legacy .sandbox）与存档目录（file0/file9 的 bak/snap、undertale.ini、system_information_962/963）；非 live 槽历史备份照常索引（note 说明），不生成会改错文件的 undo 提示
+> ⚠️ `backup-index`: 覆盖 game 旁（game.ios/data.win.bak*、game.ios.snap*、.deterline 工作区、legacy .sandbox）与存档目录（file0/file9 的 bak/snap、undertale.ini、system_information_962/963）；非 live 槽历史备份照常索引（note 说明），不生成会改错文件的 undo 提示；无 live 槽时两槽备份/快照均不提供恢复提示（note 说明）
 > ⚠️ `backup-index`: 工作区行恢复提示用 --workspace；legacy 行不带参数；所有提示带 --dir 作用域，可直接粘贴执行
 > ⚠️ `backup-index`: 工作区行尾附 manifest history 摘要；损坏 manifest 容错（标 manifest损坏 不崩溃）
 > ⚠️ `backup-index`: --json：stdout 纯 JSON（schema=deterline.backup-index/v1）；两侧定位均失败退出码 2；orphan 行含 note 字段（向后兼容增量）
@@ -271,7 +272,7 @@ python install.py --yes       # 配合以上命令自动确认所有提示
 > ⚠️ `diff-snapshots`: 阶段 1.4：--expected JSON 声明允许改变的资源范围（strings/code/fonts: any 或名单；instances: {房间: [move,add,remove]} 操作词表）——范围外差异退出码 1
 > ⚠️ `diff-snapshots`: 显式 A/B 输入 read-through 直读（工作区选择不会替换任一输入）；--utmt-timeout 默认 300s（--detail 全量反汇编）
 > ⚠️ `experiment-snapshot`: 快照包含 game.ios + live 存档槽（file0/file9）；恢复写回 live 槽
-> ⚠️ `experiment-restore`: 恢复 game.ios + live 存档槽（file0/file9）；同名快照优先当前 live 槽名，其次另一槽快照
+> ⚠️ `experiment-restore`: 恢复 game.ios + live 存档槽（file0/file9）；同名快照优先当前 live 槽名，其次另一槽快照；无 live 槽（file0/file9 均不存在）时 fail-closed 拒绝且不写槽位
 > ⚠️ `storyline-plan`: 定义字段集 v1：schema/patch_id/room/npc(object,x,y,prompt,yes_text,no_text,range,yes_goto,yes_item,once)/flag_id/cjk
 > ⚠️ `storyline-plan`: npc.prompt 须含 \C 且 ≤3 行；分支文本不得含 \C；默认全 ASCII——顶层 cjk: true 声明中文组合（构建链先注入 CJK 字体栈 typer=31，渲染语义待 R2-CJK 实机收口）
 > ⚠️ `storyline-plan`: flag_id 为声明保留（模板 v1 不写入——无实机证据的写入路径禁用，12 §C2）；冲突=其他回执占用同 flag
@@ -313,6 +314,8 @@ python install.py --yes       # 配合以上命令自动确认所有提示
 > ⚠️ `workbench`: --value 指向 YAML 文件 = file 模式（只读写该文件）；指向目录 = project 模式（仅根目录一层普通文件名，拒绝 /、\、..、隐藏点开头）
 > ⚠️ `workbench`: --port 指定监听端口（缺省 8765；仅绑定本机回环 127.0.0.1/localhost；0 自动分配）；终端 Ctrl+C 关闭
 > ⚠️ `workbench`: 写回复用事务层备份/journal；构建与应用仍在前台用 storyline-plan/build/apply CLI
+> ⚠️ `workbench`: 写回：已存在文件必须携带打开时 sha256 的 expected_sha256（缺失/null → 409 expected_sha256_required；不匹配 → 409 conflict + server_text）；工程新建文件需 create_new:true；写回先做同源校验（非法 YAML/合同 400，v1 只读 403），再经事务层备份/journal
+> ⚠️ `workbench`: HTTP 仅接受本机回环 Host/Origin；未实现方法返回 405 JSON；所有错误体含 ok:false/error/code
 <!-- END generated:commands -->
 
 ---
@@ -346,7 +349,7 @@ python run.py --action set --key ARMOR --value 53 --file file0   # 自动 DF+99
 
 # 固定由 LV 推导的属性（HP/AT/DF）——写 live 存档槽并改写游戏脚本，防止被重算
 # 游戏每次进战斗都会 maxhp=16+lv*4 / at=8+lv*2 / df=9+ceil(lv/4)，
-# 只 set file0 会被覆盖；set-derived 才能永久固定（会永久改写 game.ios，对所有存档生效）
+# 只 set live 存档槽（file0/file9 按 mtime）会被覆盖；set-derived 才能永久固定（会永久改写 game.ios，对所有存档生效）
 python run.py --action set-derived --key HP --value 50
 python run.py --action set-derived --key AT --value 99
 python run.py --action set-derived --key DF --value 99

@@ -745,7 +745,7 @@
       "summary": "从命名快照恢复（⚠️ 覆盖 game.ios + live 存档槽 file0/file9）",
       "example": "experiment-restore --value \"test1\"",
       "notes": [
-        "恢复 game.ios + live 存档槽（file0/file9）；同名快照优先当前 live 槽名，其次另一槽快照"
+        "恢复 game.ios + live 存档槽（file0/file9）；同名快照优先当前 live 槽名，其次另一槽快照；无 live 槽（file0/file9 均不存在）时 fail-closed 拒绝且不写槽位"
       ]
     },
     {
@@ -800,6 +800,7 @@
         "默认预览零删除；--commit（06 §4 执行入口）现场重算删除集 + 可逆移入 pruned/<ts>/ + manifest（purge 真删除见 prune-purge，值守）",
         "journal 引用的归档被保护跳过并单独计数；双侧定位均失败退出码 2；--commit 拒绝/移动失败退出码 1",
         "归档新旧按纳秒级 mtime 排序（backup_file 保留源 mtime，可能与文件名时间戳分叉；同纳秒平局按名字字典序）",
+        "非 live 槽归档同样按槽/目录分组并清理；无真实 restore 的行用 key=null + slot/backup_ts，不输出伪 key/slot:*，人读提示为「非 live 槽归档（不提供恢复提示）」",
         "硬前置：recovery-scan 无 corrupt-journal（口径与 scan 对齐：解析失败/schema 不符/targets 缺失均算损坏）"
       ]
     },
@@ -862,7 +863,7 @@
       "summary": "恢复资产只读索引（O5 最小切片）：.bak/.snap/.sandbox/.deterline 工作区 → 类型/路径/恢复目标/mtime/大小（--hash 追加 SHA-256；--json 输出 deterline.backup-index/v1）；零写盘零 UTMT",
       "example": "backup-index --hash",
       "notes": [
-        "覆盖 game 旁（game.ios/data.win.bak*、game.ios.snap*、.deterline 工作区、legacy .sandbox）与存档目录（file0/file9 的 bak/snap、undertale.ini、system_information_962/963）；非 live 槽历史备份照常索引（note 说明），不生成会改错文件的 undo 提示",
+        "覆盖 game 旁（game.ios/data.win.bak*、game.ios.snap*、.deterline 工作区、legacy .sandbox）与存档目录（file0/file9 的 bak/snap、undertale.ini、system_information_962/963）；非 live 槽历史备份照常索引（note 说明），不生成会改错文件的 undo 提示；无 live 槽时两槽备份/快照均不提供恢复提示（note 说明）",
         "工作区行恢复提示用 --workspace；legacy 行不带参数；所有提示带 --dir 作用域，可直接粘贴执行",
         "工作区行尾附 manifest history 摘要；损坏 manifest 容错（标 manifest损坏 不崩溃）",
         "--json：stdout 纯 JSON（schema=deterline.backup-index/v1）；两侧定位均失败退出码 2；orphan 行含 note 字段（向后兼容增量）",
@@ -990,7 +991,9 @@
         "--value 缺省 = 离线演示（纯合成模型与资源目录；不读写本地文件也不写盘）",
         "--value 指向 YAML 文件 = file 模式（只读写该文件）；指向目录 = project 模式（仅根目录一层普通文件名，拒绝 /、\\、..、隐藏点开头）",
         "--port 指定监听端口（缺省 8765；仅绑定本机回环 127.0.0.1/localhost；0 自动分配）；终端 Ctrl+C 关闭",
-        "写回复用事务层备份/journal；构建与应用仍在前台用 storyline-plan/build/apply CLI"
+        "写回复用事务层备份/journal；构建与应用仍在前台用 storyline-plan/build/apply CLI",
+        "写回：已存在文件必须携带打开时 sha256 的 expected_sha256（缺失/null → 409 expected_sha256_required；不匹配 → 409 conflict + server_text）；工程新建文件需 create_new:true；写回先做同源校验（非法 YAML/合同 400，v1 只读 403），再经事务层备份/journal",
+        "HTTP 仅接受本机回环 Host/Origin；未实现方法返回 405 JSON；所有错误体含 ok:false/error/code"
       ]
     }
   ]

@@ -194,6 +194,7 @@ deterline/
 > ⚠️ `backup-prune`: 默认预览零删除；--commit（06 §4 执行入口）现场重算删除集 + 可逆移入 pruned/<ts>/ + manifest（purge 真删除见 prune-purge，值守）
 > ⚠️ `backup-prune`: journal 引用的归档被保护跳过并单独计数；双侧定位均失败退出码 2；--commit 拒绝/移动失败退出码 1
 > ⚠️ `backup-prune`: 归档新旧按纳秒级 mtime 排序（backup_file 保留源 mtime，可能与文件名时间戳分叉；同纳秒平局按名字字典序）
+> ⚠️ `backup-prune`: 非 live 槽归档同样按槽/目录分组并清理；无真实 restore 的行用 key=null + slot/backup_ts，不输出伪 key/slot:*，人读提示为「非 live 槽归档（不提供恢复提示）」
 > ⚠️ `backup-prune`: 硬前置：recovery-scan 无 corrupt-journal（口径与 scan 对齐：解析失败/schema 不符/targets 缺失均算损坏）
 > ⚠️ `prune-purge`: 真删除不可逆——删除对象含 manifest 本体，执行前务必预览确认
 > ⚠️ `prune-purge`: manifest 缺失/损坏/schema 不符的批次拒绝并保留（可追溯性保护）
@@ -211,7 +212,7 @@ deterline/
 > ⚠️ `recovery-clean`: 现场重分类：aborted-clean（回滚已成功）与全部 before 同判 not-started 可清；aborted-partial 混合分类拒绝
 > ⚠️ `recovery-clean`: 拒绝项不影响其他可清项执行（退出码 1 提示存在拒绝）
 > ⚠️ `recovery-clean`: 退出码：0=无可清项或全部已清；1=存在拒绝项；2=定位失败
-> ⚠️ `backup-index`: 覆盖 game 旁（game.ios/data.win.bak*、game.ios.snap*、.deterline 工作区、legacy .sandbox）与存档目录（file0/file9 的 bak/snap、undertale.ini、system_information_962/963）；非 live 槽历史备份照常索引（note 说明），不生成会改错文件的 undo 提示
+> ⚠️ `backup-index`: 覆盖 game 旁（game.ios/data.win.bak*、game.ios.snap*、.deterline 工作区、legacy .sandbox）与存档目录（file0/file9 的 bak/snap、undertale.ini、system_information_962/963）；非 live 槽历史备份照常索引（note 说明），不生成会改错文件的 undo 提示；无 live 槽时两槽备份/快照均不提供恢复提示（note 说明）
 > ⚠️ `backup-index`: 工作区行恢复提示用 --workspace；legacy 行不带参数；所有提示带 --dir 作用域，可直接粘贴执行
 > ⚠️ `backup-index`: 工作区行尾附 manifest history 摘要；损坏 manifest 容错（标 manifest损坏 不崩溃）
 > ⚠️ `backup-index`: --json：stdout 纯 JSON（schema=deterline.backup-index/v1）；两侧定位均失败退出码 2；orphan 行含 note 字段（向后兼容增量）
@@ -380,7 +381,7 @@ deterline/
 > ⚠️ `diff-snapshots`: 阶段 1.4：--expected JSON 声明允许改变的资源范围（strings/code/fonts: any 或名单；instances: {房间: [move,add,remove]} 操作词表）——范围外差异退出码 1
 > ⚠️ `diff-snapshots`: 显式 A/B 输入 read-through 直读（工作区选择不会替换任一输入）；--utmt-timeout 默认 300s（--detail 全量反汇编）
 > ⚠️ `experiment-snapshot`: 快照包含 game.ios + live 存档槽（file0/file9）；恢复写回 live 槽
-> ⚠️ `experiment-restore`: 恢复 game.ios + live 存档槽（file0/file9）；同名快照优先当前 live 槽名，其次另一槽快照
+> ⚠️ `experiment-restore`: 恢复 game.ios + live 存档槽（file0/file9）；同名快照优先当前 live 槽名，其次另一槽快照；无 live 槽（file0/file9 均不存在）时 fail-closed 拒绝且不写槽位
 > ⚠️ `storyline-plan`: 定义字段集 v1：schema/patch_id/room/npc(object,x,y,prompt,yes_text,no_text,range,yes_goto,yes_item,once)/flag_id/cjk
 > ⚠️ `storyline-plan`: npc.prompt 须含 \C 且 ≤3 行；分支文本不得含 \C；默认全 ASCII——顶层 cjk: true 声明中文组合（构建链先注入 CJK 字体栈 typer=31，渲染语义待 R2-CJK 实机收口）
 > ⚠️ `storyline-plan`: flag_id 为声明保留（模板 v1 不写入——无实机证据的写入路径禁用，12 §C2）；冲突=其他回执占用同 flag
@@ -422,14 +423,16 @@ deterline/
 > ⚠️ `workbench`: --value 指向 YAML 文件 = file 模式（只读写该文件）；指向目录 = project 模式（仅根目录一层普通文件名，拒绝 /、\、..、隐藏点开头）
 > ⚠️ `workbench`: --port 指定监听端口（缺省 8765；仅绑定本机回环 127.0.0.1/localhost；0 自动分配）；终端 Ctrl+C 关闭
 > ⚠️ `workbench`: 写回复用事务层备份/journal；构建与应用仍在前台用 storyline-plan/build/apply CLI
+> ⚠️ `workbench`: 写回：已存在文件必须携带打开时 sha256 的 expected_sha256（缺失/null → 409 expected_sha256_required；不匹配 → 409 conflict + server_text）；工程新建文件需 create_new:true；写回先做同源校验（非法 YAML/合同 400，v1 只读 403），再经事务层备份/journal
+> ⚠️ `workbench`: HTTP 仅接受本机回环 Host/Origin；未实现方法返回 405 JSON；所有错误体含 ok:false/error/code
 <!-- END generated:commands -->
 
 ## 关键约束与注意事项（手工维护）
 
-### 存档：file0 vs INI（已对照游戏源码核实）
+### 存档：live 存档槽（file0/file9） vs INI（已对照游戏源码核实）
 
 > ⚠️ **重要（已对照游戏源码 scr_load / scr_saveprocess 核实）**：
-> 核心属性 **LOVE/LV、HP(最大生命)、AT、DF、EXP、GOLD、Kills、装备、Boss 状态、flag 都存在 `file0`**；2026-11-28 实机发现：存档点写 **file9**，读/写按 live 存档槽（`file0/file9` 中 mtime 最新者，并列 `file0` 优先；`--file file0` 家族命令统一按 live 槽解析）。
+> 核心属性 **LOVE/LV、HP(最大生命)、AT、DF、EXP、GOLD、Kills、装备、Boss 状态、flag 都存在 live 存档槽文件（`file0/file9`）**；2026-11-28 实机发现：存档点写 **file9**，读/写按 live 存档槽（`file0/file9` 中 mtime 最新者，并列 `file0` 优先；`--file file0` 家族命令统一按 live 槽解析）。
 > `undertale.ini` 的 `[General] Name / Love / Time / Kills / Room` **只是存档时写入的镜像副本，游戏不读它定数值**（下次存档会被覆盖）。
 > 所以：改 LOVE / Kills / Room 推荐直接用 `--file file0`；用 INI 命令时工具会自动同步 live 存档槽（Room/Love/Kills）。
 > file0 字段索引（0-based，去首行名字后）：`[0]=LOVE [1]=MAXHP [2]=MAXEN [3]=AT [4]=武器AT [5]=DF [6]=护甲DF [7]=SP [8]=EXP [9]=GOLD [10]=KILLS`。
@@ -439,7 +442,7 @@ deterline/
 > `maxhp = 16 + lv*4`、`at = 8 + lv*2`、`df = 9 + ceil(lv/4)`。
 > **读档瞬间**（`scr_load`）是 `maxhp = live 槽值`、`hp = maxhp`，所以改完 live 存档槽后菜单会正常显示你设置的值
 > （如 LV5 设 50 → 显示 50/50）；重算只在**进战斗/升级**那一刻发生，之后才会变回 LV 推导值。
-> 因此只用 `set --key HP` 改 file0，进战斗就会被覆盖（工具会打印警告）。要**永久固定**这些值，必须用
+> 因此只用 `set --key HP` 改 live 存档槽（file0/file9 按 mtime），进战斗就会被覆盖（工具会打印警告）。要**永久固定**这些值，必须用
 > `set-derived --key HP|AT|DF --value N`（它同时改写 live 存档槽与上述两个脚本）。注意 `set-derived` 会永久改写
 > `game.ios`、对**所有存档**生效，可用 `undo --value data_win` 恢复。LV5 对应的原版值为 HP36 / AT18 / DF11。
 

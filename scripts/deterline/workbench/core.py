@@ -162,6 +162,136 @@ def _scalar_text(value, path) -> str:
         "（仅接受字符串/整数/布尔/映射/标量序列）")
 
 
+def _model_error(message: str, field, code: str = "shape"):
+    """构造带 field/code 的校验异常（HTTP 层可直接复用，不靠正则猜测）。"""
+    exc = errors.ValidationError(message)
+    exc.field = field
+    exc.code = code
+    return exc
+
+
+def _reject_unknown_keys(mapping: dict, allowed, prefix: str):
+    unknown = [key for key in mapping if key not in allowed]
+    if not unknown:
+        return
+    names = sorted(str(key) for key in unknown)
+    first = names[0]
+    field = f"{prefix}.{first}" if prefix else first
+    label = f"{prefix} 未知字段" if prefix else "未知字段"
+    raise _model_error(
+        f"{label}: {names}（字段 {field}；允许: {sorted(allowed)}）", field)
+
+
+def _reject_null(value, field: str):
+    if value is None:
+        raise _model_error(
+            f"字段 {field} 不得为 null（已知字段不能为空值；可选键缺省请省略键）",
+            field)
+
+
+def _require_mapping(value, field: str):
+    if not isinstance(value, dict):
+        raise _model_error(
+            f"字段 {field} 必须是映射（收到 {type(value).__name__}）", field)
+
+
+def _validate_v2_model_keys(model: dict):
+    _reject_unknown_keys(model, storyline.V2_TOP_FIELDS, "")
+    for key, value in model.items():
+        _reject_null(value, key)
+    rooms = model.get("rooms")
+    if "rooms" in model:
+        _require_mapping(rooms, "rooms")
+        for alias, name in rooms.items():
+            if name is None:
+                raise _model_error(
+                    f"字段 rooms.{alias} 不得为 null（房间名必须是非空字符串）",
+                    f"rooms.{alias}")
+    if "npcs" in model:
+        npcs = model["npcs"]
+        _require_mapping(npcs, "npcs")
+        for nid, spec in npcs.items():
+            base = f"npcs.{nid}"
+            if spec is None:
+                raise _model_error(
+                    f"字段 {base} 不得为 null（NPC 规格必须是映射）", base)
+            _require_mapping(spec, base)
+            _reject_unknown_keys(spec, storyline.V2_NPC_FIELDS, base)
+            for key, value in spec.items():
+                _reject_null(value, f"{base}.{key}")
+    if "doors" in model:
+        doors = model["doors"]
+        _require_mapping(doors, "doors")
+        for did, spec in doors.items():
+            base = f"doors.{did}"
+            if spec is None:
+                raise _model_error(
+                    f"字段 {base} 不得为 null（门规格必须是映射）", base)
+            _require_mapping(spec, base)
+            _reject_unknown_keys(spec, storyline.V2_DOOR_FIELDS, base)
+            for key, value in spec.items():
+                _reject_null(value, f"{base}.{key}")
+    if "states" in model:
+        states = model["states"]
+        _require_mapping(states, "states")
+        initial = states.get("initial")
+        for key, value in states.items():
+            if key in storyline.V2_STATE_RESERVED_IDS:
+                _reject_null(value, f"states.{key}")
+                continue
+            base = f"states.{key}"
+            if not isinstance(key, str) \
+                    or not storyline.V2_STATE_ID_RE.fullmatch(key):
+                raise _model_error(
+                    f"字段 {base} 的状态 id 必须是标识符"
+                    f"（{storyline.V2_STATE_ID_RE.pattern}，收到 {key!r}）", base)
+            is_initial = isinstance(initial, str) and key == initial
+            if value is None:
+                if is_initial:
+                    continue
+                raise _model_error(
+                    f"字段 {base} 规格不能为空（裸键形态仅允许用于 initial）",
+                    base)
+            _require_mapping(value, base)
+            if not value:
+                if is_initial:
+                    continue
+                raise _model_error(
+                    f"字段 {base} 规格不能为空（非初始态至少需要 enter 或 code）",
+                    base)
+            _reject_unknown_keys(value, storyline.V2_STATE_FIELDS, base)
+            for key2, value2 in value.items():
+                path2 = f"{base}.{key2}"
+                _reject_null(value2, path2)
+            if "enter" in value:
+                enter = value["enter"]
+                enter_base = f"{base}.enter"
+                _require_mapping(enter, enter_base)
+                _reject_unknown_keys(
+                    enter, storyline.V2_STATE_ENTER_FIELDS, enter_base)
+                for ekey, evalue in enter.items():
+                    _reject_null(evalue, f"{enter_base}.{ekey}")
+
+
+def _validate_v1_model_keys(model: dict):
+    _reject_unknown_keys(model, storyline.TOP_FIELDS, "")
+    for key, value in model.items():
+        _reject_null(value, key)
+    if "npc" in model:
+        npc = model["npc"]
+        _require_mapping(npc, "npc")
+        _reject_unknown_keys(npc, storyline.NPC_FIELDS, "npc")
+        for key, value in npc.items():
+            _reject_null(value, f"npc.{key}")
+
+
+def _validate_model_keys(model: dict):
+    if model.get("schema") == storyline.DEFN_SCHEMA:
+        _validate_v1_model_keys(model)
+    else:
+        _validate_v2_model_keys(model)
+
+
 def _ordered_keys(mapping: dict, order) -> list:
     keys = []
     if order:
@@ -217,13 +347,17 @@ def _emit_mapping(lines, indent, mapping, path_parts, top_schema):
         _check_key(key, ".".join(path_parts))
         value = mapping[key]
         pad = " " * indent
-        # states 下非机器字段的 None = initial 空规格（裸键）
+        # states 下仅 initial 的空规格允许裸键（None 或 {}）
         bare_none = (path_parts == ["states"]
-                     and key not in storyline.V2_STATE_RESERVED_IDS)
+                     and key not in storyline.V2_STATE_RESERVED_IDS
+                     and mapping.get("initial") == key)
         if value is None:
             if bare_none:
                 lines.append(f"{pad}{key}:")
-            continue
+                continue
+            raise _model_error(
+                f"字段 {path} 不得为 null（已知字段不能为空值；可选键缺省请省略键）",
+                path)
         if isinstance(value, dict):
             if not value:
                 lines.append(f"{pad}{key}:")
@@ -249,9 +383,14 @@ def _emit_mapping(lines, indent, mapping, path_parts, top_schema):
 
 
 def serialize_definition(model) -> str:
-    """模型 → yaml_min 子集文本（固定字段顺序；None 可选字段省略）。"""
+    """模型 → yaml_min 子集文本（固定字段顺序；仅显式省略可选键）。
+
+    序列化前按 storyline 同源字段常量做严格键集/空值校验：未知键（即使
+    值为 None）与已知字段的非法 null 一律拒绝，绝不静默丢弃。
+    """
     if not isinstance(model, dict):
         raise errors.ValidationError("模型必须是映射")
+    _validate_model_keys(model)
     top_schema = model.get("schema")
     lines: list[str] = []
     _emit_mapping(lines, 0, model, [], top_schema)
@@ -295,6 +434,16 @@ _SHAPE_MARKERS = (
     "必须是非空标量序列",
     "必须是 rooms 别名",
     "必须是标识符",
+    "规格不能为空",
+    "不得为 null",
+    "不能为 null",
+    "状态 id 必须",
+    "必须是标识符且不含",
+    "值类型不支持",
+    "换行符",
+    "键名不合法",
+    "必须是标量",
+    "必须是映射",
 )
 
 
@@ -329,6 +478,14 @@ def _field_prefix(message: str):
 
 
 def _extract_field(message: str):
+    if message.startswith("persistence=flag"):
+        return "states"
+    if message.startswith("states:"):
+        return "states"
+    m = re.search(
+        r"字段 ([A-Za-z_][A-Za-z0-9_.]*(?:\[\d+\])?)", message)
+    if m:
+        return m.group(1)
     m = re.search(r"(?:未知字段|缺少必需字段):\s*\[(.*?)\]", message)
     if m:
         names = _parse_name_list(m.group(1))
@@ -558,17 +715,18 @@ def validate_definition(text) -> dict:
 # 导出回读语义比较（server 导出接口用）
 # ---------------------------------------------------------------------------
 
-def _clean_mapping(value: dict, keep_none_keys=()) -> dict:
+def _clean_mapping(value: dict, keep_none_keys=None) -> dict:
+    """递归复制映射并保留完整键集（包括显式 null/空映射）。
+
+    归一化比较必须能发现键集差异，不能把 None/空映射静默清理掉。
+    keep_none_keys 为兼容旧签名保留（不再有丢弃行为）。
+    """
+    if not isinstance(value, dict):
+        return value
     out: dict = {}
     for key, item in value.items():
-        if item is None:
-            if key in keep_none_keys:
-                out[key] = None
-            continue
         if isinstance(item, dict):
-            cleaned = _clean_mapping(item)
-            if cleaned:
-                out[key] = cleaned
+            out[key] = _clean_mapping(item)
         elif isinstance(item, list):
             out[key] = list(item)
         else:
@@ -576,59 +734,90 @@ def _clean_mapping(value: dict, keep_none_keys=()) -> dict:
     return out
 
 
+def _normalize_states(states: dict) -> dict:
+    if not states:
+        return {}
+    out: dict = {}
+    initial = states.get("initial")
+    if "persistence" in states:
+        out["persistence"] = states["persistence"]
+    else:
+        # 解析器默认 persistence=session；合法省略必须与回读一致
+        out["persistence"] = "session"
+    for key, spec in states.items():
+        if key == "persistence":
+            continue
+        if key == "initial":
+            out[key] = spec
+            continue
+        if key == initial and (spec is None
+                               or (isinstance(spec, dict) and not spec)):
+            out[key] = None
+            continue
+        if isinstance(spec, dict):
+            spec_out: dict = {}
+            for skey, sval in spec.items():
+                if skey == "enter" and isinstance(sval, dict):
+                    enter_out: dict = {}
+                    for ekey, evalue in sval.items():
+                        enter_out[ekey] = evalue
+                    spec_out[skey] = enter_out
+                elif isinstance(sval, dict):
+                    spec_out[skey] = _clean_mapping(sval)
+                elif isinstance(sval, list):
+                    spec_out[skey] = list(sval)
+                else:
+                    spec_out[skey] = sval
+            out[key] = spec_out
+        else:
+            out[key] = spec
+    return out
+
+
 def normalize_model_for_compare(model):
-    """把浏览器提交的模型归一化成与校验回读模型可比较的 JSON 形状。"""
+    """把浏览器提交的模型归一化成与校验回读模型可比较的 JSON 形状。
+
+    保留键集（含显式 null 与嵌套映射键），并补齐解析器默认值
+    （states.persistence 缺省 = session；v1 cjk 缺省 = false）。
+    """
     if not isinstance(model, dict):
         return model
+    is_v1 = model.get("schema") == storyline.DEFN_SCHEMA
     out: dict = {}
     for key, value in model.items():
-        if value is None:
-            continue
         if key == "npcs" and isinstance(value, dict):
             out[key] = {
-                nid: _clean_mapping(spec, ())
-                for nid, spec in value.items() if isinstance(spec, dict)
+                nid: (_clean_mapping(spec)
+                      if isinstance(spec, dict) else spec)
+                for nid, spec in value.items()
             }
             continue
         if key == "doors" and isinstance(value, dict):
             if value:
                 out[key] = {
-                    did: _clean_mapping(spec, ())
-                    for did, spec in value.items() if isinstance(spec, dict)
+                    did: (_clean_mapping(spec)
+                          if isinstance(spec, dict) else spec)
+                    for did, spec in value.items()
                 }
             continue
-        if key == "states" and isinstance(value, dict):
-            cleaned = _clean_mapping(value)
-            initial = value.get("initial")
-            for sid, spec in list(value.items()):
-                if sid in ("persistence", "initial"):
-                    continue
-                if spec is None:
-                    cleaned[sid] = None
-                elif isinstance(spec, dict) and spec:
-                    clean_spec = _clean_mapping(spec)
-                    if ("enter" in clean_spec
-                            and isinstance(clean_spec["enter"], dict)):
-                        clean_spec["enter"] = _clean_mapping(
-                            clean_spec["enter"], ())
-                    # 初始态空规格（{}）在回读模型中还原为 None
-                    if sid == initial and not clean_spec:
-                        cleaned[sid] = None
-                    else:
-                        cleaned[sid] = clean_spec
-                elif isinstance(spec, dict) and not spec:
-                    cleaned[sid] = None if sid == initial else {}
-            out[key] = cleaned
+        if key == "rooms" and isinstance(value, dict):
+            out[key] = dict(value)
             continue
-        if key == "npc" and isinstance(value, dict) and model.get("schema") == \
-                storyline.DEFN_SCHEMA:
-            out[key] = _clean_mapping(value, ())
+        if key == "states" and isinstance(value, dict):
+            out[key] = _normalize_states(value)
+            continue
+        if key == "npc" and isinstance(value, dict) and is_v1:
+            out[key] = _clean_mapping(value)
             continue
         if isinstance(value, dict):
-            if value:
-                out[key] = _clean_mapping(value)
+            out[key] = _clean_mapping(value)
+            continue
+        if isinstance(value, list):
+            out[key] = list(value)
             continue
         out[key] = value
+    if is_v1 and "cjk" not in out:
+        out["cjk"] = False
     return out
 
 

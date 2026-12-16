@@ -19,6 +19,8 @@
     cleanModelJson: null,
     baseSha: null,
     fileName: null,
+    diskBound: false,
+    unboundReason: "",
     lastValidation: null,
     latestExport: null,
     draftText: null,
@@ -695,21 +697,54 @@
     state.resources.page = 1;
   }
 
+  function isDiskBound() {
+    return !!(state.diskBound && state.fileName);
+  }
+
+  function unboundReasonText() {
+    return state.unboundReason ||
+      "当前模型未绑定磁盘文件（仅草稿）；写回前请先从工程文件列表打开目标文件";
+  }
+
+  function saveDisabledReason() {
+    if (!state.model) {
+      return "尚未载入模型，无法写回。";
+    }
+    if (!state.project || !state.project.writable) {
+      return "demo 模式禁止写盘；请用 --value 打开定义文件或工程目录后重开工作台。";
+    }
+    if (isModelReadOnly()) {
+      return "v1 定义只读，不能写回；请使用迁移预览或先在外部迁移为 v2。";
+    }
+    if (state.saving) {
+      return "正在写回，请稍候…";
+    }
+    if (state.conflict) {
+      return "存在写回冲突：请先选择保留我的草稿或载入磁盘版本。";
+    }
+    if (!isDiskBound()) {
+      return unboundReasonText();
+    }
+    return "";
+  }
+
   function renderProjectInfo() {
     var mode = state.project.mode || "demo";
     var target = state.project.target;
-    var fileName = state.fileName || state.project.name || state.project.active || null;
+    var boundName = state.diskBound && state.fileName ? state.fileName : null;
+    var fileName = boundName;
     var meta = state.meta || {};
     var modeLabel = ({
       demo: "demo（离线演示）",
       file: "file（单文件读写）",
       project: "project（工程目录读写）"
     })[mode] || mode;
+    var fileLabel = fileName || (state.model ? "（未绑定草稿）" : "（未选择）");
     var status = byId("modeStatus");
     if (status) {
       status.textContent = "模式：" + modeLabel +
         " · 目标：" + (target || "—") +
-        " · 当前文件：" + (fileName || "—") +
+        " · 当前文件：" + fileLabel +
         " · 工具版本：" + (meta.tool_version || "—");
     }
     var info = byId("projectInfo");
@@ -721,8 +756,18 @@
       }
       pair("模式", modeLabel);
       pair("目标", target || "（无）");
-      pair("当前文件", fileName || "（未选择）");
-      pair("可写回", state.project.writable ? "是（经事务层写回）" : "否（离线演示不写盘）");
+      pair("当前文件", fileLabel);
+      pair("磁盘绑定", isDiskBound()
+        ? ("已绑定 " + state.fileName)
+        : (state.model ? unboundReasonText() : "未绑定（尚未载入模型）"));
+      var writeLabel;
+      if (!state.project.writable) {
+        writeLabel = "否（离线演示不写盘）";
+      } else {
+        var reason = saveDisabledReason();
+        writeLabel = reason ? ("否：" + reason) : "是（经事务层写回）";
+      }
+      pair("可写回", writeLabel);
       pair("工具版本", meta.tool_version || "—");
       pair("会话 schema", meta.session_schema || "—");
     }
@@ -766,7 +811,7 @@
         openServerFile(entry.name);
       });
       li.appendChild(button);
-      if (state.fileName === entry.name || state.project.active === entry.name) {
+      if (state.diskBound && state.fileName === entry.name) {
         li.appendChild(el("span", {className: "file-meta", text: "（当前文件）"}));
       }
       li.appendChild(el("span", {
@@ -1435,6 +1480,16 @@
       updateSaveButton();
       return;
     }
+    if (!isDiskBound()) {
+      if (state.project && state.project.mode === "demo") {
+        indicator.textContent = "离线演示（未绑定磁盘文件）";
+      } else {
+        indicator.textContent = "● 未绑定磁盘草稿（写回前请先从工程文件列表打开目标）";
+      }
+      indicator.className = "unsaved-indicator dirty";
+      updateSaveButton();
+      return;
+    }
     var dirty = true;
     if (state.cleanModelJson !== null && state.cleanModelJson !== undefined) {
       try {
@@ -1459,9 +1514,16 @@
       return;
     }
     var writable = !!(state.project && state.project.writable);
+    var reason = saveDisabledReason();
     button.hidden = !writable;
-    button.disabled = !writable || !state.model || isModelReadOnly() ||
-      !!state.saving || !!state.conflict;
+    button.disabled = !!reason;
+    if (writable && reason) {
+      button.title = reason;
+      button.setAttribute("aria-label", "写回文件不可用：" + reason);
+    } else {
+      button.removeAttribute("title");
+      button.removeAttribute("aria-label");
+    }
   }
 
   /* ------------------------------------------------------------------ *
@@ -2790,12 +2852,19 @@
     opts = opts || {};
     state.model = M.clone(model);
     state.baselineText = typeof baselineText === "string" ? baselineText : "";
-    state.cleanModelJson = JSON.stringify(state.model);
-    if (Object.prototype.hasOwnProperty.call(opts, "name")) {
-      state.fileName = opts.name;
-    }
-    if (Object.prototype.hasOwnProperty.call(opts, "baseSha")) {
-      state.baseSha = opts.baseSha;
+    var bound = opts.diskBound === true &&
+      typeof opts.name === "string" && opts.name.length > 0;
+    state.diskBound = bound;
+    state.fileName = bound ? opts.name : null;
+    state.baseSha = bound && typeof opts.baseSha === "string"
+      ? opts.baseSha : null;
+    state.unboundReason = bound ? "" : (
+      typeof opts.unboundReason === "string" && opts.unboundReason
+        ? opts.unboundReason
+        : "当前模型未绑定磁盘文件（仅草稿）；写回前请先从工程文件列表打开目标文件");
+    state.cleanModelJson = bound ? JSON.stringify(state.model) : null;
+    if (!bound && state.project) {
+      state.project.active = null;
     }
     state.undoStack = [];
     state.redoStack = [];
@@ -2850,6 +2919,8 @@
       return;
     }
     var opts = {
+      diskBound: false,
+      unboundReason: "离线演示示例未绑定磁盘文件；写回前请先从工程文件列表打开目标文件",
       validation: {
         ok: true,
         version: demo.schema === V1_SCHEMA ? "v1" : "v2",
@@ -2861,12 +2932,8 @@
         migration: null
       }
     };
-    if (state.project && state.project.mode === "demo") {
-      opts.name = null;
-      opts.baseSha = null;
-    }
     loadModelState(demo, typeof demoText === "string" ? demoText : "", opts);
-    setStatus("已载入离线演示示例（meta.demo_model / meta.demo_text）。", "ok");
+    setStatus("已载入离线演示示例（未绑定磁盘草稿，不会覆盖工程文件）。", "ok");
   }
 
   function loadLocalFile(file) {
@@ -2877,12 +2944,24 @@
       }
       return validateTextApi(text).then(function (result) {
         if (result.ok) {
+          var sameName = state.project && state.project.mode === "project" &&
+            (state.projectFiles || []).some(function (entry) {
+              return entry && entry.name === file.name;
+            });
           loadModelState(result.model, text, {
             validation: result,
-            name: file.name,
-            baseSha: null
+            diskBound: false,
+            unboundReason: "本地文件 " + file.name +
+              " 为未绑定草稿（不会覆盖磁盘）；写回前请从工程文件列表打开目标文件"
           });
-          setStatus("已从本地文件读取并载入模型：" + file.name + "。", "ok");
+          if (sameName) {
+            setStatus("本地文件 " + file.name +
+              " 与工程内文件同名：已按未绑定草稿载入（不会覆盖磁盘）；" +
+              "请从工程文件列表打开该文件后再写回。", "warn");
+          } else {
+            setStatus("已从本地文件读取并载入模型：" + file.name +
+              "（未绑定草稿；写回前请先从工程文件列表打开目标文件）。", "warn");
+          }
         } else {
           state.lastValidation = result;
           showValidation(result);
@@ -2913,6 +2992,7 @@
         if (result.ok) {
           loadModelState(result.model, data.text, {
             validation: result,
+            diskBound: true,
             name: data.name || name,
             baseSha: data.sha256
           });
@@ -2940,9 +3020,13 @@
       showValidation(result);
       if (loadIntoModel) {
         if (result.ok) {
-          loadModelState(result.model, text, {validation: result});
+          loadModelState(result.model, text, {
+            validation: result,
+            diskBound: false,
+            unboundReason: "草稿校验载入的模型未绑定磁盘文件；写回前请从工程文件列表打开目标文件"
+          });
           setStatus("已从草稿载入模型（" + (result.version || "?") + " · " +
-            (result.schema || "—") + "）。", "ok");
+            (result.schema || "—") + "；未绑定磁盘草稿，写回前请先打开工程文件）。", "ok");
         } else {
           setStatus("草稿未通过校验（" + (result.stage || "?") +
             "），原文与当前模型保持不动。", "error");
@@ -3074,14 +3158,17 @@
             (messages.length ? "：" + messages.join("；") : ""));
         }
         loadModelState(result.model || parsed.model, result.text || "", {
-          validation: result
+          validation: result,
+          diskBound: false,
+          unboundReason: "会话导入的模型未绑定磁盘文件；写回前请从工程文件列表打开目标文件"
         });
         applySessionOptions(parsed.options);
         if (typeof parsed.activeTab === "string" &&
             TAB_ORDER.indexOf(parsed.activeTab) >= 0) {
           selectTab(parsed.activeTab, false);
         }
-        setStatus("已导入会话 JSON：模型与选项已载入（当前工作已替换）。", "ok");
+        setStatus("已导入会话 JSON：模型与选项已载入（当前工作已替换；" +
+          "磁盘绑定已解除，写回前请先从工程文件列表打开目标文件）。", "ok");
       });
     }).catch(function (err) {
       setStatus("导入会话失败：" +
@@ -3188,7 +3275,8 @@
     if (conflict) {
       selectTab("export", false);
       renderDiffInto(byId("conflictDiff"), conflict.serverText || "", conflict.draftText || "");
-      setStatus("写回冲突：磁盘文件已被外部修改（服务端 sha256 " +
+      setStatus((conflict.error || "写回冲突：磁盘文件已被外部修改") +
+        "（服务端 sha256 " +
         String(conflict.serverSha || "").slice(0, 12) +
         "…）。请选择保留我的草稿或载入磁盘版本。", "warn");
     }
@@ -3233,6 +3321,7 @@
       }
       loadModelState(result.model, conflict.serverText || "", {
         validation: result,
+        diskBound: true,
         name: state.fileName,
         baseSha: conflict.serverSha
       });
@@ -3255,12 +3344,19 @@
       setStatus("v1 定义只读，不能写回；请使用迁移预览或先在外部迁移为 v2。", "error");
       return;
     }
+    if (!isDiskBound()) {
+      setStatus(unboundReasonText() +
+        "（本地导入/演示/会话草稿不会写回磁盘；请在工程页从工程文件列表打开目标文件，或先打开目标文件再编辑）",
+        "error");
+      return;
+    }
     var mode = state.project.mode;
-    var name = mode === "file"
-      ? (state.project.name || state.project.active || state.fileName)
-      : (state.fileName || state.project.active);
+    var name = state.fileName ||
+      (mode === "file"
+        ? (state.project.name || state.project.active)
+        : state.project.active);
     if (!name) {
-      setStatus("未指定写回文件名：请在「工程」页选择工程文件，或先打开本地 YAML（文件名须为工程根目录一层普通文件名）。", "error");
+      setStatus(unboundReasonText(), "error");
       return;
     }
     state.saving = true;
@@ -3279,14 +3375,17 @@
         expected_sha256: state.baseSha === undefined ? null : state.baseSha
       }, {"X-Deterline-Workbench": "1"}).then(function (resp) {
         var body = resp.data || {};
-        if (resp.status === 409 || body.conflict) {
+        if (body.conflict === true ||
+            (resp.status === 409 && ("server_text" in body ||
+              "server_sha256" in body))) {
           state.saving = false;
           updateSaveButton();
           showConflict({
             serverText: body.server_text,
             serverSha: body.server_sha256,
             draftText: text,
-            name: name
+            name: name,
+            error: body.error
           });
           return null;
         }
@@ -3300,6 +3399,8 @@
         state.baseSha = body.sha256 || null;
         state.baselineText = text;
         state.fileName = body.name || name;
+        state.diskBound = true;
+        state.unboundReason = "";
         state.project.active = state.fileName;
         state.cleanModelJson = JSON.stringify(state.model);
         state.saving = false;

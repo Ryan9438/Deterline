@@ -144,15 +144,16 @@ def cmd_ini_get(save_dir: Path, section: str, key: str) -> None:
     print(line)
 
 
-# ini [General] 中"镜像"键 → file0 权威字段（对照 scr_save / scr_load 确认：
-# 游戏运行时 LOVE/Kills/Room 从 file0 读取，ini 只是存档时写入的副本）
+# ini [General] 中"镜像"键 → live 存档槽权威字段（对照 scr_save / scr_load 确认：
+# 游戏运行时 LOVE/Kills/Room 按 live 存档槽（file0/file9 按 mtime 最新）读取；
+# scr_load 按 filechoice，2026-11-28 实测存档点写 file9；ini 只是存档时写入的副本）
 INI_TO_FILE0_SYNC = {
     "Love": "LOVE",
     "Kills": "KILLS",
     "Room": "LOCATION",
 }
 
-# 只存在于 file0 的键（ini 模式写它们不生效）——用于 cmd_ini_set 的 footgun 警告
+# 只存在于 live 存档槽（file0/file9）的键（ini 模式写它们不生效）——用于 cmd_ini_set 的 footgun 警告
 FILE0_ONLY_KEYS = {
     "HP", "MAXHP", "MAXEN", "AT", "DF", "WEAPON", "ARMOR", "EXP", "GOLD",
     "SP", "FACE", "RUINS_KILLS", "SNOWKILLS", "WATERKILLS", "FIREKILLS",
@@ -167,10 +168,11 @@ def cmd_ini_set(save_dir: Path, section: str, key: str, value: str) -> None:
     key = normalize_key(key)
 
     # ⚠️ footgun 防护（2026-11 审计）：HP/EXP/GOLD/装备/Boss 等核心属性只存在于
-    # file0，写进 ini 不会同步也不会生效——提醒用户改用 --file file0。
+    # live 存档槽（file0/file9），写进 ini 不会同步也不会生效——提醒用户改用 --file file0。
     if key.upper() in FILE0_ONLY_KEYS and not (
             section.lower() == "general" and key in INI_TO_FILE0_SYNC):
-        print(f"警告: '{key}' 是 file0 专属属性（游戏运行时读 file0，scr_load 已核实），"
+        print(f"警告: '{key}' 是 live 存档槽专属属性（file0/file9 按 mtime 最新；"
+              f"scr_load 按 filechoice 读取，2026-11-28 实测存档点写 file9），"
               f"写入 ini 不会生效也不会同步。请改用: set --key {key} --value {value} --file file0",
               file=sys.stderr)
 
@@ -190,8 +192,9 @@ def cmd_ini_set(save_dir: Path, section: str, key: str, value: str) -> None:
     new_display = parse_ini_value(formatted)
     msg = f"✓ [{section}] {key}: {old_display} → {new_display}"
 
-    # ini [General] 的 Love/Kills/Room 只是镜像副本，游戏运行时读 file0（scr_load）。
-    # 修改这些键必须同步 file0 才生效。
+    # ini [General] 的 Love/Kills/Room 只是镜像副本，游戏运行时按 live 存档槽读取
+    # （scr_load 按 filechoice；2026-11-28 实测存档点写 file9）。
+    # 修改这些键必须同步 live 存档槽才生效。
     if section.lower() == "general" and key in INI_TO_FILE0_SYNC:
         file0_key = INI_TO_FILE0_SYNC[key]
         if key == "Room":
