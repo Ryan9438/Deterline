@@ -702,7 +702,7 @@ def cmd_backup_prune(save_dir: Path | None, dir_override: str | None = None,
                      commit: bool = False) -> int:
     """保留策略预览/执行（03 §2.4 + 06 §4 执行入口）。
 
-    建议集 = 主文件（game.ios/data.win/file0/undertale.ini 及
+    建议集 = 主文件（game.ios/data.win/file0/file9/undertale.ini 及
     system_information_962/963）的 .bak.<ts> 时间戳归档中超出
     --keep-archives 窗口的部分；bak-latest / 命名快照 / 工作区副本
     （含 legacy）/ journal 引用文件一律保留。重复内容按 sha256 分组统计（同组建议保留最新一份——超窗部分

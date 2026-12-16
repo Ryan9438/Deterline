@@ -6,7 +6,7 @@
 
 - **B04 live 存档槽统一**：`--file file0` 家族（get/set/list/find/undo/list-backups/reset-all/reset-flags/quest-*、ini→槽同步、experiment 快照/恢复、doctor）按 `file0/file9` 中 mtime 最新者解析（并列 file0 优先；2026-11-28 实机存档点写 file9）；备份/恢复跟随 live 槽真实文件名，非 live 槽归档仅索引并给出安全 note。
 - **R-42 双席复核 findings 清偿**：backup-prune 非 live 槽归档不再泄漏 `slot:*` 伪 key / `backup None`（JSON `key=null` + `slot`/`backup_ts`、manifest `undo_key=null`）；experiment-restore 无槽位 fail-closed；backup-index 无槽 note 修正；run.py POSIX `execv` 信号直达；`--json`/帮助/文档措辞统一到 live 槽口径；help goldens 重录。
-- **D02 本地作者工作台**：`workbench`（仅绑定 127.0.0.1；demo/file/project 模式，静态资源白名单 + 事务层写回 + 导出 YAML/CLI 文本）——102 action；当批次 802 测试（本次 follow-up 另增 B04 回归测试）。
+- **D02 本地作者工作台**：`workbench`（仅绑定 127.0.0.1；demo/file/project 模式，静态资源白名单 + 事务层写回 + 导出 YAML/CLI 文本）——102 action；当批次 802 测试（follow-up 后 830 测试）。
 
 ## v2.6.0-rc6 — 2026-11-22（I 批次：B5 窗口 sandbox 跟进清偿）
 

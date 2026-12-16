@@ -424,7 +424,8 @@ deterline/
 > ⚠️ `workbench`: --port 指定监听端口（缺省 8765；仅绑定本机回环 127.0.0.1/localhost；0 自动分配）；终端 Ctrl+C 关闭
 > ⚠️ `workbench`: 写回复用事务层备份/journal；构建与应用仍在前台用 storyline-plan/build/apply CLI
 > ⚠️ `workbench`: 写回：已存在文件必须携带打开时 sha256 的 expected_sha256（缺失/null → 409 expected_sha256_required；不匹配 → 409 conflict + server_text）；工程新建文件需 create_new:true；写回先做同源校验（非法 YAML/合同 400，v1 只读 403），再经事务层备份/journal
-> ⚠️ `workbench`: HTTP 仅接受本机回环 Host/Origin；未实现方法返回 405 JSON；所有错误体含 ok:false/error/code
+> ⚠️ `workbench`: HTTP 仅接受本机回环 Host/Origin（否则 403 JSON）；所有 JSON 错误体含 ok:false/error/code；PUT/DELETE/OPTIONS/PATCH/HEAD/TRACE/CONNECT 及任意未知方法先校验 Host/Origin，再返回 405 JSON（HEAD 无 body）
+> ⚠️ `workbench`: 浏览器 UI 仅写回已有工程文件；新建文件需 API create_new:true（暂无 UI 新建入口）
 <!-- END generated:commands -->
 
 ## 关键约束与注意事项（手工维护）

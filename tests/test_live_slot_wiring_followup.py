@@ -99,12 +99,24 @@ class TestSaveCommandsFollowup(_Gint):
     def test_list_backups_resolves_live_target(self):
         self.assertEqual(
             save_cmds_mod._backup_target(self.root, "file0", None), self.f9)
+        # 非 live 槽的旧备份不应出现在列表输出中（目标解析为 file9）
+        (self.root / "file0.bak").write_bytes(b"STALE")
+        (self.root / "file0.bak.stale").write_bytes(b"STALE")
         with contextlib.redirect_stdout(io.StringIO()):
             file0mod.cmd_file0_set(self.root, "LOVE", "7")
         out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            ms.cmd_list_backups(self.root, "file0")
-        self.assertIn("bak", out.getvalue())
+        with mock.patch.object(det_paths, "list_backups",
+                               wraps=det_paths.list_backups) as spy:
+            with contextlib.redirect_stdout(out):
+                ms.cmd_list_backups(self.root, "file0")
+        text = out.getvalue()
+        self.assertEqual(spy.call_count, 1)
+        self.assertEqual(spy.call_args.args[0], self.f9)
+        self.assertIn("bak", text)
+        self.assertNotIn("stale", text)
+        self.assertEqual(text.count(" bytes"),
+                         len(list(self.root.glob("file9.bak*"))))
+        self.assertTrue((self.root / "file0.bak").is_file())
 
     def test_undo_timestamp_archive_targets_live_slot(self):
         payload = b"Arch\r\n3 \r\n"

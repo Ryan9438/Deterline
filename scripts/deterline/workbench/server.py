@@ -6,7 +6,8 @@
 - 请求体上限 2MB；路径遍历一律 400 拒绝；demo 模式禁止写盘。
 - file 模式只能访问打开的那个文件；project 模式仅允许根目录一层普通文件名
   （拒绝 /、\\、..、隐藏点开头）。
-- 写回复用 transactions.write_one（符号链接防线 / 备份 / journal）。
+- 写回复用 transactions.write_many：已有文件带 baseline 校验，新建文件用
+  baseline=None 强制提交期目标不存在（均经符号链接防线 / 备份 / journal）。
 - 不调用 UTMT、不启动游戏；导出只生成 YAML 与 CLI 交接命令文本。
 """
 
@@ -204,11 +205,23 @@ class WorkbenchState:
         return name
 
 
+_DEFAULT_ERROR_CODES = {
+    400: "invalid_request",
+    403: "forbidden",
+    404: "not_found",
+    405: "method_not_allowed",
+    409: "conflict",
+    413: "invalid_request",
+    500: "internal",
+    501: "method_not_allowed",
+}
+
+
 class _HttpError(Exception):
     def __init__(self, status: int, message: str, code: str | None = None):
         super().__init__(message)
         self.status = status
-        self.code = code
+        self.code = code or _DEFAULT_ERROR_CODES.get(status, "error")
 
 
 def _fields_meta() -> dict:
@@ -290,17 +303,33 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
 
-    def _send_json(self, status: int, payload: dict):
+    def _send_json(self, status: int, payload: dict, *, send_body: bool = True):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self._common_headers()
         self.end_headers()
+        if not send_body:
+            return
         try:
             self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError):
             pass
+
+    def _send_http_error(self, exc: _HttpError, *, send_body: bool = True):
+        self._send_json(
+            exc.status,
+            {"ok": False, "error": str(exc), "code": exc.code},
+            send_body=send_body,
+        )
+
+    def _send_internal_error(self, exc: Exception, *, send_body: bool = True):
+        self._send_json(
+            500,
+            {"ok": False, "error": f"内部错误: {exc}", "code": "internal"},
+            send_body=send_body,
+        )
 
     def _send_bytes(self, status: int, content_type: str, body: bytes):
         self.send_response(status)
@@ -353,13 +382,15 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
     def _read_json(self) -> dict:
         raw = self._read_body()
         if not raw:
-            raise _HttpError(400, "请求体不能为空")
+            raise _HttpError(400, "请求体不能为空", code="invalid_json")
         try:
             data = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
-            raise _HttpError(400, "请求体不是合法 JSON")
+            raise _HttpError(
+                400, "请求体不是合法 JSON", code="invalid_json")
         if not isinstance(data, dict):
-            raise _HttpError(400, "请求体必须是 JSON 对象")
+            raise _HttpError(
+                400, "请求体必须是 JSON 对象", code="invalid_request")
         return data
 
     def _reject_traversal(self):
@@ -453,24 +484,40 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
     def do_PATCH(self):
         self._dispatch_not_allowed("PATCH")
 
+    def do_HEAD(self):
+        self._dispatch_not_allowed("HEAD")
+
+    def do_TRACE(self):
+        self._dispatch_not_allowed("TRACE")
+
+    def do_CONNECT(self):
+        self._dispatch_not_allowed("CONNECT")
+
+    def send_error(self, code, message=None, explain=None):
+        # 未知方法由 BaseHTTPRequestHandler 落到 send_error(501)；统一转为
+        # 405 JSON，并同样先做 Host/Origin 校验（不返回 HTML 错误页）。
+        if code == 501:
+            method = str(getattr(self, "command", None) or "UNKNOWN")
+            self._dispatch_not_allowed(method)
+            return
+        super().send_error(code, message=message, explain=explain)
+
     def _dispatch_not_allowed(self, method: str):
+        send_body = method != "HEAD"
         try:
             self._validate_request_origin()
             self._reject_traversal()
         except _HttpError as exc:
-            payload = {"ok": False, "error": str(exc)}
-            if exc.code:
-                payload["code"] = exc.code
-            self._send_json(exc.status, payload)
+            self._send_http_error(exc, send_body=send_body)
             return
         except Exception as exc:
-            self._send_json(500, {"ok": False, "error": f"内部错误: {exc}"})
+            self._send_internal_error(exc, send_body=send_body)
             return
         self._send_json(405, {
             "ok": False,
             "error": f"方法不允许: {method}（工作台仅支持 GET 与 POST）",
             "code": "method_not_allowed",
-        })
+        }, send_body=send_body)
 
     def _dispatch_get(self):
         try:
@@ -506,12 +553,9 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
                 return
             raise _HttpError(404, "未知路径")
         except _HttpError as exc:
-            payload = {"ok": False, "error": str(exc)}
-            if exc.code:
-                payload["code"] = exc.code
-            self._send_json(exc.status, payload)
+            self._send_http_error(exc)
         except Exception as exc:  # 防御：绝不让异常打穿连接
-            self._send_json(500, {"ok": False, "error": f"内部错误: {exc}"})
+            self._send_internal_error(exc)
 
     def _dispatch_post(self):
         try:
@@ -530,12 +574,9 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
                 return
             raise _HttpError(404, "未知路径")
         except _HttpError as exc:
-            payload = {"ok": False, "error": str(exc)}
-            if exc.code:
-                payload["code"] = exc.code
-            self._send_json(exc.status, payload)
+            self._send_http_error(exc)
         except Exception as exc:
-            self._send_json(500, {"ok": False, "error": f"内部错误: {exc}"})
+            self._send_internal_error(exc)
 
     # -- static -------------------------------------------------------------
 
@@ -561,6 +602,8 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             result["error"] = (
                 (errors_list[0].get("message") if errors_list else None)
                 or "定义未通过同源校验")
+        if not result.get("ok"):
+            result.setdefault("code", result.get("stage") or "validation")
         self._send_json(200, result)
 
     def _handle_export(self):
@@ -577,6 +620,7 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             self._send_json(200, {
                 "ok": False,
                 "error": message,
+                "code": code,
                 "stage": code,
                 "errors": [{"code": code, "message": message,
                             "field": field}],
@@ -602,6 +646,8 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             result["error"] = (
                 (errors_list[0].get("message") if errors_list else None)
                 or "导出模型未通过同源校验")
+        if not result.get("ok"):
+            result.setdefault("code", result.get("stage") or "validation")
         result["text"] = text
         self._send_json(200, result)
 
@@ -647,8 +693,10 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
                 data.decode("utf-8", errors="replace"))
 
     @classmethod
-    def _write_conflict_payload(cls, path: Path, expected: str, exc):
-        """事务层 baseline 不匹配 → 409 冲突载荷；其他写失败返回 None。"""
+    def _write_conflict_payload(cls, path: Path, expected: str | None, exc):
+        """事务层 baseline 不匹配 → 409 冲突载荷；其他写失败返回 None。
+
+        expected=None 对应 create_new 分支（期望提交期目标仍不存在）。"""
         message = str(exc)
         lowered = message.lower()
         current_sha, server_text = cls._conflict_snapshot(path)
@@ -734,11 +782,30 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
                 })
                 return
             try:
-                transactions.write_one(path, content)
+                transactions.write_many(
+                    {path: content}, baselines={path: None})
             except Exception as exc:
+                conflict = self._write_conflict_payload(path, None, exc)
+                if conflict is None and (path.is_symlink() or path.exists()):
+                    current_sha, server_text = self._conflict_snapshot(path)
+                    conflict = {
+                        "server_sha256": current_sha,
+                        "server_text": server_text,
+                    }
+                if conflict is not None:
+                    self._send_json(409, {
+                        "ok": False,
+                        "conflict": True,
+                        "error": "新建冲突：目标文件在事务提交前已被创建，"
+                                 "已取消写入",
+                        "code": "create_conflict",
+                        **conflict,
+                    })
+                    return
                 self._send_json(500, {
                     "ok": False,
                     "error": f"写回失败（当前工作未受影响，可重试）: {exc}",
+                    "code": "internal",
                 })
                 return
         else:
@@ -783,6 +850,7 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
                 self._send_json(500, {
                     "ok": False,
                     "error": f"写回失败（当前工作未受影响，可重试）: {exc}",
+                    "code": "internal",
                 })
                 return
         digest = hashlib.sha256(content).hexdigest()

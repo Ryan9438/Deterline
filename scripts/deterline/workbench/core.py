@@ -234,6 +234,10 @@ def _validate_v2_model_keys(model: dict):
     if "states" in model:
         states = model["states"]
         _require_mapping(states, "states")
+        if not states:
+            raise _model_error(
+                "字段 states 必须是非空映射（空映射请省略 states 键）",
+                "states")
         initial = states.get("initial")
         for key, value in states.items():
             if key in storyline.V2_STATE_RESERVED_IDS:
