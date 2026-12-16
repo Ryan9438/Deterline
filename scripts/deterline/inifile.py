@@ -199,7 +199,7 @@ def cmd_ini_set(save_dir: Path, section: str, key: str, value: str) -> None:
             name = rooms_data.ROOMS.get(new_display)
             if name:
                 msg += f"  ({name})"
-        f0_path = save_dir / "file0"
+        f0_path = file0.live_save_path(save_dir)
         baselines[f0_path] = transactions.fingerprint(f0_path)
         name, numbers = file0._parse_file0(f0_path)
         idx = file0._resolve_file0_key(file0_key)
@@ -207,6 +207,6 @@ def cmd_ini_set(save_dir: Path, section: str, key: str, value: str) -> None:
             raise errors.ValidationError(f"file0 字段不存在: {file0_key}")
         numbers[idx] = int(actual)
         changes[f0_path] = file0._serialize_file0(name, numbers)
-        msg += "  (游戏读 file0，已同步)"
+        msg += f"  (游戏读 {f0_path.name}，已同步)"
     transactions.write_many(changes, baselines=baselines)
     print(msg)

@@ -418,9 +418,7 @@ def cmd_quest_init(save_dir: Path, flag_idx: int = config.FLAG_CUSTOM_START) -> 
     """Reset a quest flag to initial state (0)."""
     if not (0 <= flag_idx <= config.FLAG_INDEX_MAX):
         raise errors.ValidationError(f"flag 索引 {flag_idx} 超出范围")
-    f0 = save_dir / "file0"
-    if not f0.exists():
-        raise errors.NotFoundError(f"file0 不存在: {f0}")
+    f0 = file0.live_save_path(save_dir)   # 17 号 B04：live 槽（file9 可能生效）
     baseline = transactions.fingerprint(f0)
     name, nums = file0._parse_file0(f0)
     file0_idx = 29 + flag_idx
@@ -435,9 +433,7 @@ def cmd_quest_init(save_dir: Path, flag_idx: int = config.FLAG_CUSTOM_START) -> 
 
 def cmd_quest_status(save_dir: Path) -> None:
     """Show status of custom quest flags."""
-    f0 = save_dir / "file0"
-    if not f0.exists():
-        raise errors.NotFoundError(f"file0 不存在: {f0}")
+    f0 = file0.live_save_path(save_dir)   # 17 号 B04：live 槽（file9 可能生效）
     _, nums = file0._parse_file0(f0)
     for flag_idx in (config.FLAG_CUSTOM_START, config.FLAG_CUSTOM_END):
         file0_idx = 29 + flag_idx

@@ -133,14 +133,23 @@ python run.py --action quest-init
 | `recovery-clean --commit` | 恢复清理（06 §4，值守入口）：对每条记录现场重分类（绝不信任存量 state）——仅 not-started/done-confirm 可清（journal + 其 staged/rollback 副本）；suspicious/interrupted/aborted-partial/corrupt/unknown 一律拒绝并指引；孤儿 .new 一并清理；默认预览，--commit 执行；--json 输出 deterline.recovery-clean/v1 | static |
 | `backup-index --hash` | 恢复资产只读索引（O5 最小切片）：.bak/.snap/.sandbox/.deterline 工作区 → 类型/路径/恢复目标/mtime/大小（--hash 追加 SHA-256；--json 输出 deterline.backup-index/v1）；零写盘零 UTMT | static |
 
+> ⚠️ `get`: --file file0 家族按 live 槽解析：存档目录 file0/file9 中 mtime 最新者生效（2026-11-28 实机发现存档点写 file9；并列 file0 优先；备份跟随 live 槽）
 > ⚠️ `set`: HP/maxhp 进战斗会被按 LV 重算——永久固定用 set-derived
 > ⚠️ `set`: WEAPON/ARMOR 自动计算 AT/DF
 > ⚠️ `set`: HP/EXP/GOLD 等写 ini 会被警告（游戏只认 file0）
+> ⚠️ `set`: --file file0 家族按 live 槽解析：存档目录 file0/file9 中 mtime 最新者生效（2026-11-28 实机发现存档点写 file9；并列 file0 优先；备份跟随 live 槽）
+> ⚠️ `list`: --file file0 家族按 live 槽解析：存档目录 file0/file9 中 mtime 最新者生效（2026-11-28 实机发现存档点写 file9；并列 file0 优先；备份跟随 live 槽）
+> ⚠️ `find`: --file file0 家族按 live 槽解析：存档目录 file0/file9 中 mtime 最新者生效（2026-11-28 实机发现存档点写 file9；并列 file0 优先；备份跟随 live 槽）
 > ⚠️ `set-derived`: 永久改写 game.ios、对所有存档生效；恢复用 undo --value data_win
+> ⚠️ `reset-flags`: file0/file9 live 槽：mtime 最新者生效（17 号 B04；旧夹具只有 file0 时行为不变）
+> ⚠️ `reset-all`: file0/file9 live 槽：mtime 最新者生效（17 号 B04；旧夹具只有 file0 时行为不变）
 > ⚠️ `room-list`: 模糊名多匹配会报错并列出候选，须用唯一名
+> ⚠️ `undo`: --file file0 家族按 live 槽解析：存档目录 file0/file9 中 mtime 最新者生效（2026-11-28 实机发现存档点写 file9；并列 file0 优先；备份跟随 live 槽）
+> ⚠️ `list-backups`: --file file0 家族按 live 槽解析：存档目录 file0/file9 中 mtime 最新者生效（2026-11-28 实机发现存档点写 file9；并列 file0 优先；备份跟随 live 槽）
 > ⚠️ `doctor`: 零 UTMT 子进程——deep 验证仍走 verify-code/smoke-test 独立命令
 > ⚠️ `doctor`: 游戏文件 md5 ≠ 基线不一定是问题（实验态）；列出实验工作区数量
 > ⚠️ `doctor`: 备份占盘 .bak* 单个约 250MB，长期不用可清（undo/experiment-restore 依赖）
+> ⚠️ `doctor`: 存档槽体检按 live 槽（file0/file9 取 mtime 最新）
 > ⚠️ `backup-prune`: 保留条件：bak-latest / 命名快照 / 工作区副本与 legacy / journal 引用文件（活动恢复记录）/ 每目标最近 --keep-archives 份归档
 > ⚠️ `backup-prune`: 内容重复按 sha256 分组（同组保留最新一份；组内超窗部分已入删除集）；归档哈希全量流式计算——13×60MB 约 1-3 秒
 > ⚠️ `backup-prune`: 默认预览零删除；--commit（06 §4 执行入口）现场重算删除集 + 可逆移入 pruned/<ts>/ + manifest（purge 真删除见 prune-purge，值守）
@@ -296,6 +305,9 @@ python run.py --action quest-init
 | `quest-init` | 重置任务 flag 为 0（--flag 默认 510） | static |
 | `quest-status` | 查看自定义任务 flag 状态 | static |
 
+> ⚠️ `quest-init`: file0/file9 live 槽：mtime 最新者生效（17 号 B04；旧夹具只有 file0 时行为不变）
+> ⚠️ `quest-status`: file0/file9 live 槽：mtime 最新者生效（17 号 B04；旧夹具只有 file0 时行为不变）
+
 ### 🔒 验证 / 快照 / 写入安全 — V1/V4/W3/O7 机制与备份恢复
 
 | 命令 | 功能 | 验证 |
@@ -307,9 +319,9 @@ python run.py --action quest-init
 | `diff-snapshots --key baseline.ios --value after.ios` | 两份 game.ios 结构化差异报告（LastObj/实例/代码条目/字符串计数/自定义变量——实验隔离与泄漏取证） | sandbox |
 | `sandbox-restore` | 校验基线并备份后，将实验工作区应用回原文件 | sandbox |
 | `md5` | 打印 game.ios MD5（一行校验"是否真的改过"） | static |
-| `experiment-snapshot --value "test1"` | 创建命名实验快照（game.ios + file0） | static |
+| `experiment-snapshot --value "test1"` | 创建命名实验快照（game.ios + live 存档槽 file0/file9） | static |
 | `experiment-list` | 列出全部实验快照 | static |
-| `experiment-restore --value "test1"` | 从命名快照恢复（⚠️ 覆盖 game.ios + file0） | static |
+| `experiment-restore --value "test1"` | 从命名快照恢复（⚠️ 覆盖 game.ios + live 存档槽 file0/file9） | static |
 | `storyline-plan --value storyline.yaml --dir /path/game.ios --json` | 支线编排·只读计划（12 §C2）：解析版本化 YAML 定义（deterline.storyline/v1，严格封闭字段集/重复键拒绝/ASCII 合同）→ 房间/对象/goto 预解析 + 期望资源集 + flag 独占区冲突诊断——错房/歧义/冲突/缺字在写目标前拒绝；--json 输出 deterline.storyline-plan/v1；零写盘 | sandbox |
 | `storyline-geometry --value storyline.yaml --dir /path/game.ios --json` | 支线编排·只读固体可达性参考（17 号 B01）：逐房间实例几何（obj_solid*/obj_sdl/obj_sdr 的 sprite bbox）→ 4px 格图 + 玩家半径膨胀 → 从入房 spawn BFS → 门（80）/NPC（range）触发圈内可达自由格；输出 deterline.storyline-geometry/v1；unreachable/on_solid → exit 1。**仅建模固体实例**——本基线墙体多为 tile/背景碰撞，未建模；通过不等于实机可达（2026-11-28 样例门问题由实机发现，本命令不冒充判据） | sandbox |
 | `storyline-contract --json` | 支线编排·作者合同自描述（17 号 A03.31/A03.40）：从合同常量导出 v2 字段集/必需项/状态块/flag 边界（0..512）/session 载体（361/362）/prompt 行数/code 域与最小示例；纯函数——无 UTMT、无游戏文件、零写盘；作者工具与 CLI 共享同一来源 | sandbox |
@@ -328,6 +340,8 @@ python run.py --action quest-init
 > ⚠️ `diff-snapshots`: 阶段 1.3：--detail 输出资源级差异（字符串内容哈希 LCS 锚定 / 实例 add-remove-move / 代码反汇编指纹 / 字体字形+纹理页）；单次遍历同载摘要+明细
 > ⚠️ `diff-snapshots`: 阶段 1.4：--expected JSON 声明允许改变的资源范围（strings/code/fonts: any 或名单；instances: {房间: [move,add,remove]} 操作词表）——范围外差异退出码 1
 > ⚠️ `diff-snapshots`: 显式 A/B 输入 read-through 直读（工作区选择不会替换任一输入）；--utmt-timeout 默认 300s（--detail 全量反汇编）
+> ⚠️ `experiment-snapshot`: 快照包含 game.ios + live 存档槽（file0/file9）；恢复写回 live 槽
+> ⚠️ `experiment-restore`: 恢复 game.ios + live 存档槽（file0/file9）；快照名按原槽名查找
 > ⚠️ `storyline-plan`: 定义字段集 v1：schema/patch_id/room/npc(object,x,y,prompt,yes_text,no_text,range,yes_goto,yes_item,once)/flag_id/cjk
 > ⚠️ `storyline-plan`: npc.prompt 须含 \C 且 ≤3 行；分支文本不得含 \C；默认全 ASCII——顶层 cjk: true 声明中文组合（构建链先注入 CJK 字体栈 typer=31，渲染语义待 R2-CJK 实机收口）
 > ⚠️ `storyline-plan`: flag_id 为声明保留（模板 v1 不写入——无实机证据的写入路径禁用，12 §C2）；冲突=其他回执占用同 flag

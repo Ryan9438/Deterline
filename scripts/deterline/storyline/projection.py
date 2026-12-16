@@ -144,29 +144,17 @@ def read_state(defn: dict, flag_value: int) -> str | None:
     return codes.get(flag_value)
 
 
-SAVE_SLOT_CANDIDATES = ("file0", "file9")
+SAVE_SLOT_CANDIDATES = file0.SAVE_SLOT_CANDIDATES
 
 
 def live_save_path(save_dir: Path) -> Path:
-    """定位当前生效的存档槽文件（2026-11-28 实机窗口发现）。
+    """定位当前生效的存档槽文件（共享实现：file0.live_save_path，静默）。
 
-    ``scr_save``：先按 ``global.filechoice`` 写 ``file<choice>``，再强制
-    以 filechoice=9 写一份 ``file9``（scr_load 也按 filechoice 读）。
-    本机实机存档点只更新了 **file9**（mtime 新），file0 是旧档——投影
-    写 file0 会改到过期文件。此处取候选槽中 **mtime 最新**者（并列
-    file0 优先）；合成夹具只有 file0 时行为不变。fail-closed：无候选
-    文件即拒绝。"""
-    base = Path(save_dir)
-    found: list[tuple[float, int, Path]] = []
-    for order, name in enumerate(SAVE_SLOT_CANDIDATES):
-        p = base / name
-        if p.is_file():
-            found.append((p.stat().st_mtime, -order, p))
-    if not found:
-        raise errors.NotFoundError(
-            f"存档目录无 file0/file9 槽位文件: {base}")
-    found.sort()
-    return found[-1][2]
+    2026-11-28 实机窗口发现：scr_save 先按 filechoice 写 file<choice>，
+    再强制写 file9；本机实机存档点只更新 file9（mtime 新），file0 是旧档。
+    投影 API 与用户面 `--file file0` 命令共用同一解析（17 号 B04 P1）；
+    此处 announce=False 保持投影静默。并列 file0 优先；fail-closed。"""
+    return file0.live_save_path(save_dir, announce=False)
 
 
 def read_flag(save_dir: Path, flag_id: int) -> int:

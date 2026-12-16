@@ -15,7 +15,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from .. import file0, paths, rooms_data, utmt
+from .. import errors, file0, paths, rooms_data, utmt
 
 _ROOT = Path(__file__).resolve().parents[3]  # doctor: 仓库根（基线/字形表）
 
@@ -73,13 +73,17 @@ def cmd_doctor(save_dir: Path, dir_override: str | None = None,
         check("file0 可解析", False, "存档目录未定位")
         check("undertale.ini 可解析", False, "存档目录未定位")
     else:
-        f0 = save_dir / "file0"
+        # 17 号 B04：体检看 live 槽（file9 可能才是生效槽）；无候选槽退回 file0 名报缺
+        try:
+            f0 = file0.live_save_path(save_dir, announce=False)
+        except errors.NotFoundError:
+            f0 = save_dir / "file0"
         ini = save_dir / "undertale.ini"
         try:
             name, nums = file0._parse_file0(f0)
-            check(f"file0 可解析（玩家 {name}，{len(nums)} 变量）", True)
+            check(f"{f0.name} 可解析（玩家 {name}，{len(nums)} 变量）", True)
         except Exception as e:
-            check("file0 可解析", False, str(e)[:80])
+            check(f"{f0.name} 可解析", False, str(e)[:80])
         # ⚠️ 只读解析：不走 inifile._read_ini——现行实现已零写盘（strict=False
         # 重读 + stderr 提示），但带 stderr 副作用且语义耦合；doctor 自持
         # configparser strict=False 读，零写盘零噪声（复核 P1-1 承诺不变；

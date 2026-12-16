@@ -31,6 +31,10 @@ def _backup_target(save_dir: Path | None, key: str, dir_override: str | None) ->
     if key not in filenames:
         raise errors.ValidationError(f"未知文件: '{key}'")
     directory = save_dir if save_dir is not None else paths.find_save_dir(dir_override)
+    if key == "file0":
+        # 17 号 B04：--file file0 家族统一解析 live 槽（file9 可能才是生效槽）。
+        # 槽位文件缺失但有旧备份时退回 file0 名（保留"列出可用备份"行为）。
+        return file0.find_live_save_path(directory) or (directory / "file0")
     return directory / filenames[key]
 
 
@@ -100,9 +104,12 @@ def cmd_reset_flags(save_dir: Path) -> None:
         changes.append(f"[General] fun: {inifile.parse_ini_value(old)} → {new_fun}")
 
     edits = {path: inifile._serialize_ini(cp)} if changes else {}
-    f0 = save_dir / "file0"
+    try:
+        f0 = file0.live_save_path(save_dir)
+    except errors.NotFoundError:
+        f0 = None
     old_kills = 0
-    if f0.exists():
+    if f0 is not None:
         baselines[f0] = transactions.fingerprint(f0)
         name, nums = file0._parse_file0(f0)
         if len(nums) > 10 and nums[10] != 0:
@@ -117,7 +124,7 @@ def cmd_reset_flags(save_dir: Path) -> None:
     else:
         print("INI: 未发现需要重置的标志。")
     if old_kills:
-        print(f"  • file0 Kills: {old_kills} → 0 (已同步)")
+        print(f"  • {f0.name} Kills: {old_kills} → 0 (已同步)")
 
 
 # ============================================================
@@ -127,9 +134,7 @@ def cmd_reset_flags(save_dir: Path) -> None:
 def cmd_reset_all(save_dir: Path) -> None:
     """Reset save data to fresh state: clear bosses, kills, plot, items, equipment.
     Preserves: flag[36] (pacifist memory), flag[510/511] (custom event flags)."""
-    path = save_dir / "file0"
-    if not path.exists():
-        raise errors.NotFoundError(f"file0 不存在: {path}")
+    path = file0.live_save_path(save_dir)   # 17 号 B04：live 槽（file9 可能生效）
     baselines = {path: transactions.fingerprint(path)}
     name, nums = file0._parse_file0(path)
     changes = []
@@ -270,23 +275,23 @@ def _experiment_game_file() -> Path:
 
 
 def cmd_experiment_snapshot(save_dir: Path, tag: str | None = None) -> None:
-    """Create a named snapshot of game.ios and file0 for experiment isolation."""
+    """Create a named snapshot of game.ios and the live save slot for experiment isolation."""
     game_file = _experiment_game_file()
     ts = time.strftime("%Y%m%d_%H%M%S")
     label = tag or f"exp_{ts}"
     _validate_snapshot_tag(label)
     snap_game = game_file.with_name(f"game.ios.snap.{label}")
-    f0 = save_dir / "file0"
+    f0 = file0.find_live_save_path(save_dir)   # 17 号 B04：live 槽（file0/file9）
     ini = save_dir / "undertale.ini"
     edits = {snap_game: game_file}
     for source in (f0, ini):
-        if source.is_file():
+        if source is not None and source.is_file():
             edits[source.with_name(f"{source.name}.snap.{label}")] = source
     transactions.write_many(edits)
     print(f"✓ 实验快照已创建: {label}")
     print(f"  game.ios → game.ios.snap.{label}")
-    if f0.exists():
-        print(f"  file0    → file0.snap.{label}")
+    if f0 is not None:
+        print(f"  {f0.name}    → {f0.name}.snap.{label}")
     if ini.exists():
         print(f"  ini      → undertale.ini.snap.{label}")
 
@@ -304,9 +309,11 @@ def cmd_experiment_list(save_dir: Path | None = None) -> None:
         label = str(p.name).removeprefix("game.ios.snap.")
         mtime = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(p.stat().st_mtime))
         size = p.stat().st_size
-        # Check if corresponding file0 snapshot exists
-        f0_snap = (save_dir or parent) / f"file0.snap.{label}"
-        f0_info = " + file0" if f0_snap.exists() else ""
+        # Check if corresponding save-slot snapshot exists (file0/file9)
+        slot_dir = save_dir or parent
+        slots = [name for name in file0.SAVE_SLOT_CANDIDATES
+                 if (slot_dir / f"{name}.snap.{label}").is_file()]
+        f0_info = (" + " + "/".join(slots)) if slots else ""
         print(f"  [{label}] {mtime} ({size} bytes){f0_info}")
 
 
@@ -316,7 +323,7 @@ def _validate_snapshot_tag(tag: str) -> None:
 
 
 def cmd_experiment_restore(save_dir: Path, tag: str) -> None:
-    """Restore game.ios and file0 from a named experiment snapshot."""
+    """Restore game.ios and the live save slot from a named experiment snapshot."""
     game_file = _experiment_game_file()
     parent = game_file.parent
     _validate_snapshot_tag(tag)
@@ -337,12 +344,22 @@ def cmd_experiment_restore(save_dir: Path, tag: str) -> None:
         fallback = Path(env_game).expanduser()
         if fallback.is_file():
             edits[fallback.resolve()] = snap_game
-    for name in ("file0", "undertale.ini"):
+    ini = save_dir / "undertale.ini"
+    for directory in dict.fromkeys((save_dir, parent)):
+        snapshot = directory / f"{ini.name}.snap.{tag}"
+        if snapshot.is_file():
+            edits[ini] = snapshot
+            break
+    # 17 号 B04：槽位快照写回 live 槽（快照名仍按 file0/file9 原槽名找）
+    live = file0.find_live_save_path(save_dir) or (save_dir / "file0")
+    for slot in file0.SAVE_SLOT_CANDIDATES:
         for directory in dict.fromkeys((save_dir, parent)):
-            snapshot = directory / f"{name}.snap.{tag}"
+            snapshot = directory / f"{slot}.snap.{tag}"
             if snapshot.is_file():
-                edits[save_dir / name] = snapshot
+                edits[live] = snapshot
                 break
+        if live in edits:
+            break
     transactions.write_many(edits)
     for target, source in edits.items():
         print(f"✓ 已恢复 {target} ← {source.name}")

@@ -11,6 +11,48 @@ from pathlib import Path
 from . import errors, transactions
 
 # ============================================================
+# Live 存档槽解析（2026-11-28 实机窗口发现；17 号 B04 开放 P1 接线）
+# ============================================================
+# scr_save 先按 global.filechoice 写 file<choice>，再强制以 filechoice=9
+# 写一份 file9；scr_load 也按 filechoice 读。实机存档点只更新了 file9
+# （mtime 新），file0 是旧档。用户面 `--file file0` 命令统一经
+# live_save_path 解析：mtime 最新者胜（并列 file0 优先；只有 file0 的旧
+# 夹具行为不变）。与 storyline/projection.py 的投影 API 共用同一实现。
+SAVE_SLOT_CANDIDATES = ("file0", "file9")
+
+
+def live_save_path(save_dir: Path, *, announce: bool = True) -> Path:
+    """定位当前生效的存档槽文件；fail-closed（无候选即拒绝）。
+
+    多个候选同时存在且最新者不是 file0 时，向 stderr 打一行提示（说明
+    为何按 live 槽读写），不改变 stdout 机器读形态。
+    """
+    base = Path(save_dir)
+    found: list[tuple[float, int, Path]] = []
+    for order, name in enumerate(SAVE_SLOT_CANDIDATES):
+        path = base / name
+        if path.is_file():
+            found.append((path.stat().st_mtime, -order, path))
+    if not found:
+        raise errors.NotFoundError(
+            f"存档目录无 file0/file9 槽位文件: {base}")
+    found.sort()
+    path = found[-1][2]
+    if announce and path.name != "file0":
+        print(f"提示: 当前生效存档槽为 {path.name}（mtime 最新；file0 为旧档）"
+              f"——按 live 槽读写: {path}", file=sys.stderr)
+    return path
+
+
+def find_live_save_path(save_dir: Path) -> Path | None:
+    """live 槽存在则返回，不存在返回 None（可选调用方用，不抛）。"""
+    try:
+        return live_save_path(save_dir, announce=False)
+    except errors.NotFoundError:
+        return None
+
+
+# ============================================================
 # file0 Operations  (GameMaker 纯文本序列化格式)
 # ============================================================
 
@@ -275,7 +317,7 @@ def _resolve_file0_key(key: str) -> int | None:
 # ── 命令实现 ─────────────────────────────────────────────────
 
 def cmd_file0_list(save_dir: Path) -> None:
-    path = save_dir / "file0"
+    path = live_save_path(save_dir)
     name, numbers = _parse_file0(path)
 
     print(f"═══ 玩家: {name} ═══")
@@ -317,7 +359,7 @@ def cmd_file0_list(save_dir: Path) -> None:
 
 
 def cmd_file0_get(save_dir: Path, key: str) -> None:
-    path = save_dir / "file0"
+    path = live_save_path(save_dir)
     _, numbers = _parse_file0(path)
 
     idx = _resolve_file0_key(key)
@@ -334,7 +376,7 @@ def cmd_file0_get(save_dir: Path, key: str) -> None:
 
 
 def cmd_file0_find(save_dir: Path, value: str) -> None:
-    path = save_dir / "file0"
+    path = live_save_path(save_dir)
     _, numbers = _parse_file0(path)
 
     try:
@@ -357,7 +399,7 @@ def cmd_file0_find(save_dir: Path, value: str) -> None:
 
 def cmd_file0_set(save_dir: Path, key: str, value: str,
                   warn_derived: bool = True, *, submit=None) -> None:
-    path = save_dir / "file0"
+    path = live_save_path(save_dir)
     baseline = transactions.fingerprint(path)
     name, numbers = _parse_file0(path)
 
