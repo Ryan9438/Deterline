@@ -1,0 +1,636 @@
+"""作者工作台本地 HTTP 服务（D02）。
+
+安全边界：
+- 仅绑定 127.0.0.1（本机回环）；异常网络请求不外发。
+- 静态资源白名单（index.html/style.css/model.js/app.js），其余 404 JSON。
+- 请求体上限 2MB；路径遍历一律 400 拒绝；demo 模式禁止写盘。
+- file 模式只能访问打开的那个文件；project 模式仅允许根目录一层普通文件名
+  （拒绝 /、\\、..、隐藏点开头）。
+- 写回复用 transactions.write_one（符号链接防线 / 备份 / journal）。
+- 不调用 UTMT、不启动游戏；导出只生成 YAML 与 CLI 交接命令文本。
+"""
+
+import hashlib
+import json
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib import resources
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
+
+from .. import errors, storyline, transactions
+from ..storyline import projection
+from . import core
+
+MAX_BODY = 2 * 1024 * 1024
+DEFAULT_PORT = 8765
+WORKBENCH_HEADER = "X-Deterline-Workbench"
+ASSET_DIR_NAME = "workbench_assets"
+STATIC_FILES = {
+    "index.html": "text/html; charset=utf-8",
+    "style.css": "text/css; charset=utf-8",
+    "model.js": "application/javascript; charset=utf-8",
+    "app.js": "application/javascript; charset=utf-8",
+}
+
+
+def _tool_version() -> str:
+    return sys.modules[__package__.split(".")[0]].__version__
+
+
+def _validate_name(name) -> str:
+    if not isinstance(name, str) or not name:
+        raise errors.ValidationError("缺少文件名 name")
+    if (name.startswith(".") or name in (".", "..")
+            or "/" in name or "\\" in name or ".." in name):
+        raise errors.ValidationError(
+            f"非法文件名 {name!r}：只允许工程根目录一层的普通文件名"
+            "（拒绝 /、\\、..、隐藏点开头）")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in name):
+        raise errors.ValidationError(f"非法文件名 {name!r}：包含控制字符")
+    return name
+
+
+class WorkbenchState:
+    """工作台运行态：demo / file / project。"""
+
+    def __init__(self, target=None):
+        self.mode = "demo"
+        self.target = None
+        self.root = None
+        self.active = None
+        if target is not None:
+            p = Path(target).expanduser()
+            if not p.exists():
+                raise errors.NotFoundError(f"工作台目标不存在: {p}")
+            if p.is_file():
+                self.mode = "file"
+                self.root = p
+                self.target = p
+                self.active = p.name
+            elif p.is_dir():
+                self.mode = "project"
+                self.root = p
+                self.target = p
+                self.active = None
+            else:
+                raise errors.NotFoundError(
+                    f"工作台目标既不是文件也不是目录: {p}")
+
+    def describe(self) -> dict:
+        return {
+            "mode": self.mode,
+            "target": str(self.target) if self.target is not None else None,
+            "name": self.active,
+            "active": self.active,
+            "writable": self.mode != "demo",
+        }
+
+    def list_files(self) -> list:
+        if self.mode == "demo":
+            return []
+        if self.mode == "file":
+            entry = self._entry(self.root)
+            return [entry] if entry is not None else []
+        out = []
+        try:
+            children = sorted(self.root.iterdir(), key=lambda p: p.name)
+        except OSError:
+            return []
+        for child in children:
+            if child.name.startswith("."):
+                continue
+            if not child.is_file():
+                continue
+            entry = self._entry(child)
+            if entry is not None:
+                out.append(entry)
+        return out
+
+    @staticmethod
+    def _entry(path: Path):
+        try:
+            st = path.stat()
+        except OSError:
+            return None
+        return {"name": path.name, "size": st.st_size, "mtime": st.st_mtime}
+
+    def read_file(self, name=None) -> dict:
+        if self.mode == "demo":
+            raise PermissionError("demo 模式不读取本地文件")
+        name, path = self._resolve_read(name)
+        data = path.read_bytes()
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise errors.ValidationError(
+                f"{name} 不是 UTF-8 文本: {exc}") from exc
+        digest = hashlib.sha256(data).hexdigest()
+        self.active = name
+        return {"name": name, "sha256": digest, "text": text}
+
+    def write_target(self, name=None):
+        if self.mode == "demo":
+            raise PermissionError("demo 模式禁止写盘")
+        name = self._resolve_write_name(name)
+        if self.mode == "file":
+            path = self.root
+            if path.is_symlink():
+                raise errors.ValidationError(
+                    f"目标是符号链接，拒绝写入: {path}")
+            return name, path
+        path = self.root / name
+        if path.is_symlink():
+            raise errors.ValidationError(
+                f"目标是符号链接，拒绝写入: {name}")
+        if path.exists() and not path.is_file():
+            raise errors.ValidationError(f"目标不是普通文件: {name}")
+        try:
+            if path.parent.resolve() != self.root.resolve():
+                raise errors.ValidationError(
+                    f"目标越出工程根目录: {name}")
+        except OSError as exc:
+            raise errors.ValidationError(f"目标路径不可解析: {name}: {exc}")
+        return name, path
+
+    def _resolve_name(self, name):
+        if self.mode == "file":
+            if name is None:
+                return self.root.name
+        if name is None:
+            raise errors.ValidationError("缺少文件名 name")
+        return _validate_name(name)
+
+    def _resolve_read(self, name=None):
+        name = self._resolve_name(name)
+        if self.mode == "file":
+            if name != self.root.name:
+                raise PermissionError(
+                    f"file 模式只能访问已打开文件 {self.root.name!r}（收到 {name!r}）")
+            if not self.root.is_file():
+                raise errors.NotFoundError(f"文件不存在: {name}")
+            return name, self.root
+        path = self.root / name
+        if path.is_symlink():
+            raise errors.ValidationError(
+                f"符号链接不支持读取: {name}")
+        try:
+            if path.parent.resolve() != self.root.resolve():
+                raise errors.ValidationError(f"目标越出工程根目录: {name}")
+        except OSError as exc:
+            raise errors.ValidationError(f"目标路径不可解析: {name}: {exc}")
+        if not path.exists():
+            raise errors.NotFoundError(f"文件不存在: {name}")
+        if not path.is_file():
+            raise errors.ValidationError(f"目标不是普通文件: {name}")
+        return name, path
+
+    def _resolve_write_name(self, name):
+        if self.mode == "file":
+            if name is None:
+                return self.root.name
+        if name is None:
+            raise errors.ValidationError("缺少文件名 name")
+        name = _validate_name(name)
+        if self.mode == "file" and name != self.root.name:
+            raise PermissionError(
+                f"file 模式只能写回已打开文件 {self.root.name!r}（收到 {name!r}）")
+        return name
+
+
+class _HttpError(Exception):
+    def __init__(self, status: int, message: str, code: str | None = None):
+        super().__init__(message)
+        self.status = status
+        self.code = code
+
+
+def _fields_meta() -> dict:
+    v2_npc = sorted(storyline.V2_NPC_FIELDS)
+    v2_door = sorted(storyline.V2_DOOR_FIELDS)
+    v2_state = sorted(storyline.V2_STATE_FIELDS)
+    v2_state_enter = sorted(storyline.V2_STATE_ENTER_FIELDS)
+    return {
+        "v2_top": sorted(storyline.V2_TOP_FIELDS),
+        "v2_npc": v2_npc,
+        "v2_door": v2_door,
+        "v2_state": v2_state,
+        "v2_state_enter": v2_state_enter,
+        "v1_top": sorted(storyline.TOP_FIELDS),
+        "v1_npc": sorted(storyline.NPC_FIELDS),
+        # 兼容简写键（同一来源常量；浏览器与测试均可直接取用）
+        "npc": list(v2_npc),
+        "door": list(v2_door),
+        "state": list(v2_state),
+        "state_enter": list(v2_state_enter),
+    }
+
+
+def _limits_meta() -> dict:
+    return {
+        "v2_flag_range": list(storyline.V2_FLAG_RANGE),
+        "v1_flag_range": list(storyline.FLAG_RANGE),
+        "session_carriers": sorted(projection.SESSION_CARRIER_FLAGS),
+        "npc_prompt_max_lines": storyline.NPC_PROMPT_MAX_LINES,
+        "patch_id_pattern": storyline.PATCH_ID_RE.pattern,
+        "state_id_pattern": storyline.V2_STATE_ID_RE.pattern,
+        "state_reserved_ids": sorted(storyline.V2_STATE_RESERVED_IDS),
+        "order_kinds": sorted(storyline.V2_ORDER_KINDS),
+        "state_persistence": sorted(storyline.V2_STATE_PERSISTENCE),
+    }
+
+
+def _meta_payload(state: WorkbenchState) -> dict:
+    return {
+        "schema": core.META_SCHEMA,
+        "session_schema": core.SESSION_SCHEMA,
+        "tool_version": _tool_version(),
+        "formats": core.supported_formats(),
+        "fields": _fields_meta(),
+        "limits": _limits_meta(),
+        "demo_model": core.DEMO_MODEL,
+        "demo_text": core.DEMO_TEXT,
+        "resource_catalog": core.RESOURCE_CATALOG,
+        "project": state.describe(),
+        "requirements": {
+            "utmt": (
+                "工作台不调用 UTMT、不启动游戏：页面只做模型编辑、同源校验、"
+                "导出 YAML 与生成前台 CLI 命令文本；真正的构建/应用需在前台用 "
+                "storyline-plan/build/apply 并自行准备 UTMT 环境。"),
+            "cjk": (
+                "cjk: true 的定义在构建时需要中文字体管线（Pillow + numpy 与"
+                "字体构建工具）；工作台不执行构建，仅提示要求并原样保留文本。"),
+            "workbench": (
+                "纯标准库本地 HTTP 服务，仅绑定 127.0.0.1（localhost）；无外部"
+                "网络请求；静态资源白名单；写回仅支持通过 --value 打开的文件"
+                "或工程根目录一层普通文件，并复用事务层备份/journal。"),
+        },
+    }
+
+
+def _asset_path(name: str):
+    return (resources.files("deterline") / ASSET_DIR_NAME / name)
+
+
+class WorkbenchHandler(BaseHTTPRequestHandler):
+    server_version = "DeterlineWorkbench/1.0"
+
+    def log_message(self, format, *args):  # noqa: A002 - stdlib signature
+        return
+
+    # -- response helpers ---------------------------------------------------
+
+    def _common_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+
+    def _send_json(self, status: int, payload: dict):
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self._common_headers()
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _send_bytes(self, status: int, content_type: str, body: bytes):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self._common_headers()
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    # -- request helpers ----------------------------------------------------
+
+    def _state(self) -> WorkbenchState:
+        state = getattr(self.server, "workbench_state", None)
+        if state is None:
+            state = WorkbenchState(None)
+            self.server.workbench_state = state
+        return state
+
+    def _query_name(self):
+        query = urlsplit(self.path).query
+        values = parse_qs(query, keep_blank_values=True).get("name")
+        if not values:
+            return None
+        return values[0]
+
+    def _read_body(self) -> bytes:
+        header = self.headers.get("Content-Length")
+        if header is None:
+            return b""
+        try:
+            length = int(header)
+        except (TypeError, ValueError):
+            raise _HttpError(400, "Content-Length 不合法")
+        if length < 0:
+            raise _HttpError(400, "Content-Length 不合法")
+        if length > MAX_BODY:
+            raise _HttpError(413, "请求体超过 2MB 上限")
+        data = self.rfile.read(length)
+        if len(data) != length:
+            raise _HttpError(400, "请求体不完整")
+        return data
+
+    def _read_json(self) -> dict:
+        raw = self._read_body()
+        if not raw:
+            raise _HttpError(400, "请求体不能为空")
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            raise _HttpError(400, "请求体不是合法 JSON")
+        if not isinstance(data, dict):
+            raise _HttpError(400, "请求体必须是 JSON 对象")
+        return data
+
+    def _reject_traversal(self):
+        raw_path = urlsplit(self.path).path
+        decoded = unquote(raw_path)
+        if "\x00" in decoded or "\\" in decoded or ".." in decoded:
+            raise _HttpError(400, "路径遍历或非法路径被拒绝")
+
+    # -- dispatch -----------------------------------------------------------
+
+    def do_GET(self):
+        self._dispatch_get()
+
+    def do_POST(self):
+        self._dispatch_post()
+
+    def _dispatch_get(self):
+        try:
+            self._reject_traversal()
+            state = self._state()
+            raw_path = urlsplit(self.path).path
+            if raw_path in ("/", "/index.html"):
+                self._serve_static("index.html")
+                return
+            if raw_path.startswith("/static/"):
+                name = raw_path[len("/static/"):]
+                if name not in STATIC_FILES:
+                    raise _HttpError(404, "静态资源不存在（白名单外拒绝）")
+                self._serve_static(name)
+                return
+            if raw_path == "/api/meta":
+                self._send_json(200, _meta_payload(state))
+                return
+            if raw_path == "/api/project":
+                self._send_json(200, {
+                    "ok": True,
+                    "mode": state.mode,
+                    "files": state.list_files(),
+                    "active": state.active,
+                })
+                return
+            if raw_path == "/api/demo":
+                self._send_json(200, {"ok": True, "text": core.DEMO_TEXT})
+                return
+            if raw_path == "/api/file":
+                self._handle_file_get(state)
+                return
+            raise _HttpError(404, "未知路径")
+        except _HttpError as exc:
+            payload = {"ok": False, "error": str(exc)}
+            if exc.code:
+                payload["code"] = exc.code
+            self._send_json(exc.status, payload)
+        except Exception as exc:  # 防御：绝不让异常打穿连接
+            self._send_json(500, {"ok": False, "error": f"内部错误: {exc}"})
+
+    def _dispatch_post(self):
+        try:
+            self._reject_traversal()
+            state = self._state()
+            raw_path = urlsplit(self.path).path
+            if raw_path == "/api/validate":
+                self._handle_validate()
+                return
+            if raw_path == "/api/export":
+                self._handle_export()
+                return
+            if raw_path == "/api/file":
+                self._handle_file_post(state)
+                return
+            raise _HttpError(404, "未知路径")
+        except _HttpError as exc:
+            payload = {"ok": False, "error": str(exc)}
+            if exc.code:
+                payload["code"] = exc.code
+            self._send_json(exc.status, payload)
+        except Exception as exc:
+            self._send_json(500, {"ok": False, "error": f"内部错误: {exc}"})
+
+    # -- static -------------------------------------------------------------
+
+    def _serve_static(self, name: str):
+        content_type = STATIC_FILES.get(name)
+        if content_type is None:
+            raise _HttpError(404, "静态资源不存在")
+        try:
+            body = _asset_path(name).read_bytes()
+        except (OSError, FileNotFoundError):
+            raise _HttpError(404, "静态资源缺失")
+        self._send_bytes(200, content_type, body)
+
+    # -- API handlers -------------------------------------------------------
+
+    def _handle_validate(self):
+        data = self._read_json()
+        if "text" not in data or not isinstance(data["text"], str):
+            raise _HttpError(400, "text 字段必须是字符串")
+        result = core.validate_definition(data["text"])
+        self._send_json(200, result)
+
+    def _handle_export(self):
+        data = self._read_json()
+        if "model" not in data:
+            raise _HttpError(400, "缺少 model 字段")
+        model = data["model"]
+        try:
+            text = core.serialize_definition(model)
+        except errors.ValidationError as exc:
+            message = str(exc)
+            field = core._extract_field(message)
+            code = core._classify_message(message)
+            self._send_json(200, {
+                "ok": False,
+                "errors": [{"code": code, "message": message,
+                            "field": field}],
+                "text": None,
+            })
+            return
+        result = dict(core.validate_definition(text))
+        if result.get("ok"):
+            normalized_in = core.normalize_model_for_compare(model)
+            normalized_back = core.normalize_model_for_compare(
+                result.get("model"))
+            if normalized_in != normalized_back:
+                result["ok"] = False
+                result["stage"] = "contract"
+                result["errors"] = list(result.get("errors") or []) + [{
+                    "code": "contract",
+                    "message": ("导出回读模型与输入模型的归一化语义不一致——"
+                                "请检查模型是否含未知/缺失字段或值类型漂移"),
+                    "field": None,
+                }]
+        result["text"] = text
+        self._send_json(200, result)
+
+    def _handle_file_get(self, state: WorkbenchState):
+        name = self._query_name()
+        # 路径遍历/非法名先拒绝（任何模式均 400）
+        if name is not None:
+            try:
+                name = _validate_name(name)
+            except errors.ValidationError as exc:
+                raise _HttpError(400, str(exc))
+        if state.mode == "demo":
+            raise _HttpError(
+                403,
+                "demo 模式仅提供离线演示，不读取本地文件；请用 --value 指定"
+                "定义文件或工程目录后重开工作台",
+                code="demo_mode")
+        if name is None and state.mode == "file":
+            name = state.root.name
+        if name is None:
+            raise _HttpError(400, "缺少 name 查询参数")
+        try:
+            payload = state.read_file(name)
+        except errors.ValidationError as exc:
+            raise _HttpError(400, str(exc))
+        except PermissionError as exc:
+            raise _HttpError(403, str(exc))
+        except errors.NotFoundError as exc:
+            raise _HttpError(404, str(exc))
+        except OSError as exc:
+            raise _HttpError(500, f"读取文件失败: {exc}")
+        self._send_json(200, {"ok": True, **payload})
+
+    def _handle_file_post(self, state: WorkbenchState):
+        if state.mode == "demo":
+            raise _HttpError(
+                400,
+                "demo 模式禁止写盘（仅离线演示）；请用 --value 打开文件或工程目录",
+                code="demo_mode")
+        name = self._query_name()
+        try:
+            if name is None and state.mode == "file":
+                name = state.root.name
+            if name is None:
+                raise errors.ValidationError("缺少 name 查询参数")
+            name = _validate_name(name)
+        except errors.ValidationError as exc:
+            raise _HttpError(400, str(exc))
+        if self.headers.get(WORKBENCH_HEADER) != "1":
+            raise _HttpError(
+                403,
+                f"写回需要请求头 {WORKBENCH_HEADER}: 1（防跨站误触）")
+        data = self._read_json()
+        text = data.get("text")
+        if not isinstance(text, str):
+            raise _HttpError(400, "text 字段必须是字符串")
+        try:
+            name, path = state.write_target(name)
+        except errors.ValidationError as exc:
+            raise _HttpError(400, str(exc))
+        except PermissionError as exc:
+            raise _HttpError(403, str(exc))
+        except errors.NotFoundError as exc:
+            raise _HttpError(404, str(exc))
+        current_bytes = None
+        if path.exists():
+            try:
+                current_bytes = path.read_bytes()
+            except OSError as exc:
+                raise _HttpError(500, f"读取现有文件失败: {exc}")
+        current_sha = (hashlib.sha256(current_bytes).hexdigest()
+                       if current_bytes is not None else None)
+        expected = data.get("expected_sha256")
+        if expected is not None and expected != current_sha:
+            server_text = None
+            if current_bytes is not None:
+                server_text = current_bytes.decode("utf-8", errors="replace")
+            self._send_json(409, {
+                "ok": False,
+                "conflict": True,
+                "server_sha256": current_sha,
+                "server_text": server_text,
+            })
+            return
+        content = text.encode("utf-8")
+        try:
+            transactions.write_one(path, content)
+        except (RuntimeError, OSError, errors.DeterlineError) as exc:
+            self._send_json(500, {
+                "ok": False,
+                "error": f"写回失败（当前工作未受影响，可重试）: {exc}",
+            })
+            return
+        digest = hashlib.sha256(content).hexdigest()
+        state.active = name
+        self._send_json(200, {
+            "ok": True,
+            "name": name,
+            "sha256": digest,
+            "bytes": len(content),
+        })
+
+
+def create_server(state: WorkbenchState | None = None, port: int = 0):
+    """创建仅绑定 127.0.0.1 的本地工作台服务器。"""
+    if state is None:
+        state = WorkbenchState(None)
+    if port is None:
+        port = 0
+    server = ThreadingHTTPServer(("127.0.0.1", port), WorkbenchHandler)
+    server.workbench_state = state
+    server.daemon_threads = True
+    return server
+
+
+def cmd_workbench(project_path=None, port=None) -> int:
+    """CLI 入口：启动本地工作台，Ctrl+C 关闭。"""
+    if port is None:
+        port = DEFAULT_PORT
+    if isinstance(port, bool) or not isinstance(port, int) \
+            or not (0 <= port <= 65535):
+        raise errors.ValidationError(
+            f"--port 必须是 0-65535 的整数（收到 {port!r}）")
+    state = WorkbenchState(Path(project_path).expanduser()
+                           if project_path else None)
+    server = create_server(state, port=port)
+    host, bound_port = server.server_address[:2]
+    url = f"http://127.0.0.1:{bound_port}/"
+    if state.mode == "demo":
+        mode_line = ("demo（离线演示：仅提供合成演示模型与资源目录，"
+                     "不读写本地文件、不写盘）")
+    elif state.mode == "file":
+        mode_line = f"file（读写单个定义文件：{state.target}）"
+    else:
+        mode_line = (f"project（工程目录根层文件：{state.target}；"
+                     "只允许单层普通文件名）")
+    print("Deterline 本地作者工作台")
+    print(f"  地址: {url}（仅绑定 {host} / localhost，本机回环）")
+    print(f"  模式: {mode_line}")
+    print("  说明: 不调用 UTMT、不启动游戏；导出 YAML 与 CLI 命令文本需前台执行；"
+          "写回经事务层（备份/journal）。")
+    print("  关闭: 在此终端按 Ctrl+C。")
+    sys.stdout.flush()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\n收到 Ctrl+C，正在关闭工作台…")
+    finally:
+        server.server_close()
+        print("工作台已关闭。")
+        sys.stdout.flush()
+    return 0

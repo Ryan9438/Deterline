@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote as _unquote
 
-from .. import errors, inifile, paths, state, transactions, utmt
+from .. import errors, file0, inifile, paths, state, transactions, utmt
 from . import code, dialogue, npc, room
 
 _DIFF_SNAPSHOT_CSX = """
@@ -159,10 +159,12 @@ def cmd_smoke_test(game_file: Path, save_dir: Path | None, room_name: str = "roo
     if not launch_allowed:
         rehearsal_dir = Path(tempfile.mkdtemp(prefix="deterline_smoke_save_"))
         if save_dir is not None:
-            for name in ("file0", "undertale.ini"):
-                source = save_dir / name
+            # B04: rehearsal copies live slot (file0/file9 by mtime) + ini with same name.
+            live_slot = file0.find_live_save_path(save_dir)
+            sources = ([live_slot] if live_slot is not None else [])
+            for source in sources + [save_dir / "undertale.ini"]:
                 if source.is_file():
-                    shutil.copy2(source, rehearsal_dir / name)
+                    shutil.copy2(source, rehearsal_dir / source.name)
         save_dir = rehearsal_dir
     elif save_dir is None:
         raise errors.ValidationError(
@@ -184,11 +186,11 @@ def cmd_smoke_test(game_file: Path, save_dir: Path | None, room_name: str = "roo
         else:
             preserve_bak = Path(preserve_name)
 
-    # ── 2. 备份三件 ──
-    f0 = save_dir / "file0"
+    live = file0.find_live_save_path(save_dir)
+    f0 = live if live is not None else save_dir / "file0"
     ini = save_dir / "undertale.ini"
     b_game = game_file.with_name(f"game.ios.snap.smoke_{ts}")
-    b_f0 = f0.with_name(f"file0.snap.smoke_{ts}")
+    b_f0 = f0.with_name(f"{f0.name}.snap.smoke_{ts}")
     b_ini = ini.with_name(f"undertale.ini.snap.smoke_{ts}")
     backups = {b_game: game_file}
     backups.update({snapshot: target for snapshot, target in ((b_f0, f0), (b_ini, ini))
@@ -289,7 +291,7 @@ def cmd_smoke_test(game_file: Path, save_dir: Path | None, room_name: str = "roo
         restored = (md5_after == md5_before and f0_ok and ini_ok
                     and not game_alive)
         print(f"  恢复: game.ios {'✅ MD5 一致' if md5_after == md5_before else '❌ 不一致'}"
-              f" | file0 {'✅' if f0_ok else '❌'} | ini {'✅' if ini_ok else '❌'}"
+              f" | {f0.name} {'✅' if f0_ok else '❌'} | ini {'✅' if ini_ok else '❌'}"
               + (" | 进程 ❌ 仍在运行" if game_alive else ""))
         if restored:
             b_game.unlink(missing_ok=True)

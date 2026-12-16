@@ -58,7 +58,12 @@ def cmd_undo(save_dir: Path | None, target: str, backup_ts: str | None = None,
         return
 
     transactions.write_one(orig, bak)
-    label = f"{key} ({bak.name})" if key in GAME_BACKUP_KEYS else key
+    if key in GAME_BACKUP_KEYS:
+        label = f"{key} ({bak.name})"
+    elif key == "file0":
+        label = orig.name
+    else:
+        label = key
     print(f"✓ {label} 已从备份恢复: {bak} → {orig}")
 
 
@@ -228,7 +233,7 @@ def cmd_reset_all(save_dir: Path) -> None:
             edits[ini_path] = inifile._serialize_ini(cp)
     transactions.write_many(edits, baselines=baselines)
 
-    print(f"✓ 已重置 {len(changes)} 项 file0 数据:")
+    print(f"✓ 已重置 {len(changes)} 项 {path.name} 数据:")
     for c in changes:
         print(f"  • {c}")
     if changes_ini:
@@ -352,7 +357,9 @@ def cmd_experiment_restore(save_dir: Path, tag: str) -> None:
             break
     # 17 号 B04：槽位快照写回 live 槽（快照名仍按 file0/file9 原槽名找）
     live = file0.find_live_save_path(save_dir) or (save_dir / "file0")
-    for slot in file0.SAVE_SLOT_CANDIDATES:
+    slot_order = [live.name] + [s for s in file0.SAVE_SLOT_CANDIDATES
+                                if s != live.name]
+    for slot in slot_order:
         for directory in dict.fromkeys((save_dir, parent)):
             snapshot = directory / f"{slot}.snap.{tag}"
             if snapshot.is_file():
@@ -435,7 +442,7 @@ def _collect_backup_entries(save_dir: Path | None, dir_override: str | None = No
     def add(kind: str, path: Path, restore: dict | None = None,
             manifest_status: str | None = None,
             manifest_history: int | None = None,
-            note: str = "") -> None:
+            note: str = "", slot: str | None = None) -> None:
         entry = {"kind": kind, "path": str(path), "restore": restore,
                  "mtime_epoch": None, "mtime_iso": None, "size_bytes": None,
                  "sha256": None}
@@ -454,6 +461,8 @@ def _collect_backup_entries(save_dir: Path | None, dir_override: str | None = No
                                  "history": manifest_history}
         if note:
             entry["note"] = note
+        if slot:
+            entry["slot"] = slot
         entries.append(entry)
 
     try:
@@ -515,18 +524,37 @@ def _collect_backup_entries(save_dir: Path | None, dir_override: str | None = No
                     add("system-info", p, {"cmd": "undo", "value": key,
                                            "backup": p.name[len(bak_prefix):],
                                            "dir": str(save_dir)})
-        for base, key in (("file0", "file0"), ("undertale.ini", "ini")):
+        live_slot = file0.find_live_save_path(save_dir)
+        live_name = live_slot.name if live_slot is not None else "file0"
+        bases = [(slot, "file0" if slot == live_name else None)
+                 for slot in file0.SAVE_SLOT_CANDIDATES]
+        bases.append(("undertale.ini", "ini"))
+        for base, key in bases:
+            is_slot = base != "undertale.ini"
             bak_prefix = base + ".bak."
             for p in sorted(save_dir.glob(f"{base}.bak*")):
                 if not p.is_file():
                     continue
+                restore = None
+                note = ""
+                if key is not None:
+                    restore = {"cmd": "undo", "value": key, "dir": str(save_dir)}
+                elif is_slot:
+                    note = (f"（非 live 槽备份，当前 live={live_name}；"
+                            "undo 只针对 live 槽，不提供恢复提示）")
                 if p.name == base + ".bak":
-                    add("bak-latest", p, {"cmd": "undo", "value": key,
-                                          "dir": str(save_dir)})
+                    if restore is not None:
+                        add("bak-latest", p, restore, slot=base if is_slot else None)
+                    else:
+                        add("bak-latest", p, None, note=note, slot=base if is_slot else None)
                 elif p.name.startswith(bak_prefix) and p.name[len(bak_prefix):]:
-                    add("bak-archive", p, {"cmd": "undo", "value": key,
-                                           "backup": p.name[len(bak_prefix):],
-                                           "dir": str(save_dir)})
+                    if restore is not None:
+                        add("bak-archive", p,
+                            dict(restore, backup=p.name[len(bak_prefix):]),
+                            slot=base if is_slot else None)
+                    else:
+                        add("bak-archive", p, None, note=note,
+                            slot=base if is_slot else None)
             snap_prefix = base + ".snap."
             for p in sorted(save_dir.glob(f"{snap_prefix}*")):
                 if not p.is_file():
@@ -537,9 +565,15 @@ def _collect_backup_entries(save_dir: Path | None, dir_override: str | None = No
                 game_snap = (game_dir / f"game.ios.snap.{tag}"
                              if game_dir is not None else None)
                 if game_snap is not None and game_snap.is_file():
-                    add("named-snapshot", p, {
-                        "cmd": "experiment-restore", "value": tag,
-                        "dir": str(save_dir)})
+                    if is_slot and base != live_name:
+                        add("named-snapshot", p, None,
+                            note=(f"（非 live 槽快照，当前 live={live_name}；"
+                                  "experiment-restore 优先 live 同名快照，"
+                                  "不提供该快照的恢复提示）"))
+                    else:
+                        add("named-snapshot", p, {
+                            "cmd": "experiment-restore", "value": tag,
+                            "dir": str(save_dir)})
                 else:
                     add("orphan-snapshot", p, None,
                         note=f"（孤儿：缺 game.ios.snap.{tag}，不可单独恢复）")
@@ -688,10 +722,14 @@ def cmd_backup_prune(save_dir: Path | None, dir_override: str | None = None,
         restore = entry.get("restore") or {}
         if entry["kind"] == "bak-archive" or (
                 entry["kind"] == "system-info" and "backup" in restore):
-            key = (restore.get("value"), restore.get("dir"))
+            key = (restore.get("value") or (
+                f"slot:{entry['slot']}" if entry.get("slot") else None),
+                restore.get("dir"))
             groups.setdefault(key, []).append(entry)
         elif entry["kind"] == "bak-latest":
-            key = (restore.get("value"), restore.get("dir"))
+            key = (restore.get("value") or (
+                f"slot:{entry['slot']}" if entry.get("slot") else None),
+                restore.get("dir"))
             latest_rows[key] = entry
 
     deletions: list[dict] = []

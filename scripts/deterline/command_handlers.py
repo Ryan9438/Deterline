@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 from . import config, file0, inifile, paths, sandbox, state, transactions, utmt
-from .cmds import cjk, code, dialogue, doctor, door, npc, recovery, room, save_cmds, sprite, verify
+from .cmds import cjk, code, dialogue, doctor, door, npc, recovery, room, save_cmds, sprite, verify, workbench
 from .storyline import commands as storyline
 
 
@@ -95,6 +95,13 @@ def _storyline_pack_any(args, parser, target):
         parser.error("storyline-pack 需要 --value 与 --value2（两份定义）")
     rc = storyline.cmd_storyline_pack(
         paths.resolve_game_data_file(args.dir), args.value, args.value2)
+    if rc:
+        sys.exit(rc)
+
+
+def _workbench_any(args, parser, target):
+    # 17 号 D02：本地作者工作台（仅 127.0.0.1；不调用 UTMT/不启动游戏）
+    rc = workbench.cmd_workbench(args.value, port=args.port)
     if rc:
         sys.exit(rc)
 
@@ -984,6 +991,7 @@ COMMANDS = {
     "storyline-compose": {"any": _storyline_compose_any},
     "storyline-pack": {"any": _storyline_pack_any},
     "storyline-start": {"any": _storyline_start_any},
+    "workbench": {"any": _workbench_any},
 }
 
 # Query commands keep reading the source by default; --sandbox/--workspace select a copy.

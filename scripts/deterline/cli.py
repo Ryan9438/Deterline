@@ -322,6 +322,8 @@ def main():
                         help="背景资源名 (set-room-solid-bg 用, 默认 bg_solid_<color>)")
     parser.add_argument("--no-runtime", action="store_true",
                         help="只改房间数据, 不注入运行时覆盖 (set-room-solid-bg 用)")
+    parser.add_argument("--port", type=int, default=None,
+                        help="作者工作台监听端口 (仅绑定本地回环 127.0.0.1/localhost；默认: 8765；0 表示自动分配)")
     args = parser.parse_args()
 
     # --x/--y default to None so remove-door can require explicit coordinates;

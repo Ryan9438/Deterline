@@ -448,7 +448,7 @@ def cmd_set_derived(save_dir: Path, game_file: Path, key: str, value: str) -> No
     var = file0.DERIVED_STAT_VARS[upper]
     file0_key = "MAXHP" if var == "maxhp" else var.upper()
 
-    print(f"🔧 固定 {upper} = {val}（file0 + 游戏脚本）")
+    print(f"🔧 固定 {upper} = {val}（存档槽 + 游戏脚本）")
     print(f"   注意: 这会永久改写 game.ios 的 {', '.join(DERIVED_TARGET_SCRIPTS)}，"
           f"对所有存档生效。用 undo --value data_win 可恢复。")
 

@@ -70,7 +70,7 @@ def cmd_doctor(save_dir: Path, dir_override: str | None = None,
 
     # 2. 存档文件
     if save_dir is None:
-        check("file0 可解析", False, "存档目录未定位")
+        check("file0/file9 存档槽可解析", False, "存档目录未定位")
         check("undertale.ini 可解析", False, "存档目录未定位")
     else:
         # 17 号 B04：体检看 live 槽（file9 可能才是生效槽）；无候选槽退回 file0 名报缺

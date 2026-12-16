@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deterline 本地作者工作台</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/model.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#mainContent">跳到主要内容</a>
+
+  <header class="app-header">
+    <div class="brand">
+      <h1>Deterline 本地作者工作台</h1>
+      <p id="modeStatus" class="mode-status">正在读取工作台信息…</p>
+    </div>
+    <div class="header-actions" role="group" aria-label="文件与校验操作">
+      <label class="file-button" for="openFileInput">打开本地 YAML</label>
+      <input class="visually-hidden" type="file" id="openFileInput"
+             accept=".yaml,.yml,text/yaml,text/plain">
+      <button type="button" id="demoButton">载入演示示例</button>
+      <button type="button" id="validateButton">同源校验</button>
+      <button type="button" id="saveButton" hidden>写回文件</button>
+      <span id="unsavedIndicator" class="unsaved-indicator"
+            aria-live="polite"></span>
+    </div>
+  </header>
+
+  <nav class="tab-nav" role="tablist" aria-label="工作台页面">
+    <button type="button" role="tab" id="tab-project" data-tab="project"
+            aria-controls="panel-project" aria-selected="true" tabindex="0">工程</button>
+    <button type="button" role="tab" id="tab-form" data-tab="form"
+            aria-controls="panel-form" aria-selected="false" tabindex="-1">表单</button>
+    <button type="button" role="tab" id="tab-resources" data-tab="resources"
+            aria-controls="panel-resources" aria-selected="false" tabindex="-1">资源</button>
+    <button type="button" role="tab" id="tab-history" data-tab="history"
+            aria-controls="panel-history" aria-selected="false" tabindex="-1">历史差异</button>
+    <button type="button" role="tab" id="tab-export" data-tab="export"
+            aria-controls="panel-export" aria-selected="false" tabindex="-1">导出回执</button>
+  </nav>
+
+  <div id="statusArea" class="status-area" role="status"
+       aria-live="polite" aria-atomic="true">就绪。</div>
+
+  <main id="mainContent">
+    <section id="panel-project" class="tab-panel" role="tabpanel"
+             aria-labelledby="tab-project" data-panel="project">
+      <h2>工程与导入</h2>
+      <div class="grid-two">
+        <div class="card">
+          <h3>当前工程</h3>
+          <dl id="projectInfo" class="project-info"></dl>
+          <div id="projectFilesWrap">
+            <h4>工程文件（根目录一层）</h4>
+            <ul id="projectFiles" class="file-list"></ul>
+          </div>
+          <h4>格式支持表</h4>
+          <table id="formatTable" class="data-table">
+            <thead>
+              <tr><th scope="col">版本</th><th scope="col">schema</th>
+                  <th scope="col">支持方式</th><th scope="col">说明</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <h4>外部素材与工具要求</h4>
+          <div id="requirements" class="requirements"></div>
+        </div>
+
+        <div class="card">
+          <h3>YAML 草稿与同源校验</h3>
+          <label for="yamlInput">YAML 草稿文本</label>
+          <textarea id="yamlInput" rows="14" spellcheck="false"
+                    aria-describedby="validationHint"></textarea>
+          <p id="validationHint" class="hint">
+            打开本地 YAML 或载入演示后显示草稿；点击下方按钮把草稿送到服务端同源合同解析。
+            错误会保留原文，并把可识别的字段映射到表单控件（aria-invalid）。
+          </p>
+          <div class="button-row">
+            <button type="button" id="validateDraftButton">校验草稿文本</button>
+            <button type="button" id="loadDraftButton">从草稿载入模型</button>
+          </div>
+
+          <h3>校验结果与错误列表</h3>
+          <div id="validationSummary" class="validation-summary"
+               aria-live="polite"></div>
+          <div id="errorList" class="error-list" role="alert"></div>
+
+          <div id="v1MigrationPanel" class="migration-panel" hidden>
+            <h3>v1 只读 · 迁移预览（v1 → v2）</h3>
+            <p id="migrationNotice" class="hint"></p>
+            <ul id="migrationWarnings" class="warning-list"></ul>
+            <label for="migrationPreview">迁移预览 YAML</label>
+            <pre id="migrationPreview" class="code-block" tabindex="0"></pre>
+            <div class="button-row">
+              <button type="button" id="downloadMigration">下载迁移预览</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-form" class="tab-panel" role="tabpanel"
+             aria-labelledby="tab-form" data-panel="form" hidden>
+      <h2>表单编辑</h2>
+      <p id="readOnlyNotice" class="notice" hidden>
+        当前模型为只读（v1 定义或未打开可写模型），表单控件已禁用；可在「工程」页查看迁移预览。
+      </p>
+      <div id="formRoot">
+        <div id="v1Form" class="card v1-form" hidden>
+          <h3>v1 只读字段</h3>
+          <div id="v1Fields" class="field-grid"></div>
+        </div>
+
+        <div id="v2Form">
+          <fieldset class="card form-section">
+            <legend>顶层字段</legend>
+            <div class="field-grid">
+              <div class="field">
+                <label for="fieldPatchId">patch_id</label>
+                <input id="fieldPatchId" type="text" data-path="patch_id"
+                       data-model-path="patch_id" data-edit-label="编辑 patch_id"
+                       autocomplete="off" spellcheck="false">
+                <p class="field-hint">匹配 <code id="patchIdPattern"></code></p>
+              </div>
+              <div class="field">
+                <label for="fieldFlagId">flag_id</label>
+                <input id="fieldFlagId" type="number" min="0" max="512"
+                       step="1" data-path="flag_id"
+                       data-model-path="flag_id" data-edit-label="编辑 flag_id">
+                <p class="field-hint" id="flagRangeHint"></p>
+              </div>
+              <div class="field checkbox-field">
+                <input id="fieldCjk" type="checkbox" data-path="cjk"
+                       data-model-path="cjk" data-edit-label="切换 cjk">
+                <label for="fieldCjk">cjk（中文组合构建）</label>
+              </div>
+            </div>
+            <p class="hint">schema：<code id="schemaValue"></code>（只读，决定表单与合同版本）</p>
+          </fieldset>
+
+          <fieldset class="card form-section" id="roomsSection">
+            <legend>房间 rooms（别名 → 房间名）</legend>
+            <div id="roomsEditor" class="editor-list"></div>
+            <div class="button-row">
+              <button type="button" id="addRoomButton">添加房间</button>
+            </div>
+          </fieldset>
+
+          <fieldset class="card form-section" id="npcsSection">
+            <legend>NPC 列表 npcs</legend>
+            <p class="hint">每个 NPC 以唯一 id 为键（map），不同 id 的字段彼此独立；可复制节点生成新 id。</p>
+            <div id="npcsEditor" class="editor-list"></div>
+            <div class="button-row">
+              <button type="button" id="addNpcButton">添加 NPC</button>
+            </div>
+          </fieldset>
+
+          <fieldset class="card form-section" id="doorsSection">
+            <legend>门 doors（from/to 房间别名 + 坐标）</legend>
+            <div id="doorsEditor" class="editor-list"></div>
+            <div class="button-row">
+              <button type="button" id="addDoorButton">添加门</button>
+            </div>
+          </fieldset>
+
+          <fieldset class="card form-section" id="orderSection">
+            <legend>执行序 order</legend>
+            <p class="hint">每个 npc / door 必须恰好排入一次；上移/下移调整稳定执行序。</p>
+            <ol id="orderEditor" class="order-list"></ol>
+            <div class="button-row">
+              <label for="orderAddSelect">添加引用</label>
+              <select id="orderAddSelect"></select>
+              <button type="button" id="addOrderButton">添加到 order</button>
+            </div>
+          </fieldset>
+
+          <fieldset class="card form-section" id="statesSection">
+            <legend>状态机 states</legend>
+            <div id="statesEmpty" class="empty-state">
+              <p>当前无状态机（v2 可选块）。</p>
+              <button type="button" id="addStatesMachineButton">添加状态机</button>
+            </div>
+            <div id="statesEditor" hidden>
+              <div class="field-grid">
+                <div class="field">
+                  <label for="statesPersistence">persistence</label>
+                  <select id="statesPersistence" data-path="states.persistence"
+                          data-edit-label="切换 states.persistence">
+                    <option value="session">session</option>
+                    <option value="flag">flag</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="statesInitial">initial</label>
+                  <select id="statesInitial" data-path="states.initial"
+                          data-edit-label="切换 states.initial"></select>
+                </div>
+              </div>
+              <div id="statesList" class="editor-list"></div>
+              <div class="button-row">
+                <button type="button" id="addStateButton">添加状态</button>
+                <button type="button" id="removeStatesButton">移除状态机</button>
+              </div>
+            </div>
+          </fieldset>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-resources" class="tab-panel" role="tabpanel"
+             aria-labelledby="tab-resources" data-panel="resources" hidden>
+      <h2>资源选择（离线合成资源）</h2>
+      <p class="hint">
+        资源目录为纯合成演示数据（两个 demo 房间、两个 demo 对象与 obj_npc_marker）；
+        选择状态在翻页间保留，匹配状态由当前模型引用计算。
+      </p>
+      <div class="toolbar">
+        <div class="field">
+          <label for="resourceSearch">搜索资源（名称/类型/能力/说明）</label>
+          <input id="resourceSearch" type="search" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="resourceTypeFilter">类型筛选</label>
+          <select id="resourceTypeFilter">
+            <option value="all">全部类型</option>
+            <option value="room">房间 room</option>
+            <option value="object">对象 object</option>
+          </select>
+        </div>
+      </div>
+      <div class="resource-layout">
+        <div>
+          <div id="resourceList" class="resource-list"></div>
+          <div class="pager" role="group" aria-label="资源分页">
+            <button type="button" id="resourcePrev">上一页</button>
+            <span id="resourcePageInfo" aria-live="polite"></span>
+            <button type="button" id="resourceNext">下一页</button>
+          </div>
+        </div>
+        <aside id="resourceDetail" class="card" aria-live="polite">
+          <h3>资源详情</h3>
+          <div id="resourceDetailBody">
+            <p class="hint">点击资源名称查看身份与能力。</p>
+          </div>
+        </aside>
+      </div>
+      <div class="card">
+        <h3>已选 / 匹配 / 缺失状态</h3>
+        <div id="resourceSelectionSummary" class="selection-summary"></div>
+        <div id="resourceMatch"></div>
+      </div>
+    </section>
+
+    <section id="panel-history" class="tab-panel" role="tabpanel"
+             aria-labelledby="tab-history" data-panel="history" hidden>
+      <h2>历史与差异</h2>
+      <div class="button-row">
+        <button type="button" id="undoButton">撤销</button>
+        <button type="button" id="redoButton">重做</button>
+        <span id="historyInfo" class="hint"></span>
+      </div>
+      <h3>草稿与上次导出/导入基线差异</h3>
+      <p class="hint">行级差异：左侧基线（上次导入/导出/保存），右侧当前草稿导出预览。</p>
+      <div id="draftDiff" class="diff-view" role="region"
+           aria-label="草稿与基线差异"></div>
+      <h3>编辑历史（命令级）</h3>
+      <ol id="editHistoryList" class="history-list"></ol>
+    </section>
+
+    <section id="panel-export" class="tab-panel" role="tabpanel"
+             aria-labelledby="tab-export" data-panel="export" hidden>
+      <h2>导出与回执</h2>
+      <div class="grid-two">
+        <div class="card">
+          <h3>YAML 导出预览</h3>
+          <label for="exportPreview">导出预览（POST /api/export，可被 CLI 回读）</label>
+          <pre id="exportPreview" class="code-block" tabindex="0"></pre>
+          <div class="button-row">
+            <button type="button" id="downloadExport">下载 YAML</button>
+            <button type="button" id="copyExport">复制 YAML</button>
+            <button type="button" id="copyCli">复制 CLI 命令</button>
+          </div>
+          <div id="exportValidation" class="validation-summary"
+               aria-live="polite"></div>
+          <h4>前景 CLI 命令交接（占位 &lt;game.ios&gt;）</h4>
+          <pre id="cliHandoff" class="code-block" tabindex="0"></pre>
+        </div>
+
+        <div class="card">
+          <h3>章节子集导出</h3>
+          <fieldset>
+            <legend>选择房间章节</legend>
+            <div id="sectionRooms" class="checkbox-list"></div>
+          </fieldset>
+          <div class="button-row">
+            <button type="button" id="buildSectionButton">生成子集预览</button>
+            <button type="button" id="downloadSection" hidden>下载子集 YAML</button>
+          </div>
+          <div id="sectionWarnings" class="warning-list" role="status"
+               aria-live="polite"></div>
+          <label for="sectionPreview">章节子集预览</label>
+          <pre id="sectionPreview" class="code-block" tabindex="0"></pre>
+
+          <h3>会话 JSON</h3>
+          <p class="hint">导出打开工程与选项的可移植会话；导入不合法时不会清空当前工作。</p>
+          <div class="button-row">
+            <button type="button" id="exportSessionButton">导出会话 JSON</button>
+          </div>
+          <label for="importSessionInput">导入会话 JSON</label>
+          <input type="file" id="importSessionInput" accept=".json,application/json">
+
+          <h3>回执导入（build.json / receipt.json / plan JSON）</h3>
+          <label for="receiptInput">选择回执 JSON（可多选）</label>
+          <input type="file" id="receiptInput" accept=".json,application/json" multiple>
+          <div id="receiptSummary" class="receipt-summary" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <div id="conflictPanel" class="card conflict-panel" hidden>
+        <h3>写回冲突（磁盘文件已被外部修改）</h3>
+        <p class="hint">下方为磁盘当前内容与当前草稿的差异。请选择保留我的草稿或载入磁盘版本。</p>
+        <div id="conflictDiff" class="diff-view" role="region"
+             aria-label="写回冲突差异"></div>
+        <div class="button-row">
+          <button type="button" id="keepDraftButton">保留我的草稿</button>
+          <button type="button" id="loadServerButton">载入磁盘版本</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <p>本工作台仅绑定 127.0.0.1；不调用 UTMT、不启动游戏、不访问外部网络。构建与写入请在前台使用 CLI。</p>
+  </footer>
+</body>
+</html>

@@ -58,6 +58,12 @@
       "icon": "🔒",
       "title": "验证 / 快照 / 写入安全",
       "desc": "V1/V4/W3/O7 机制与备份恢复"
+    },
+    {
+      "id": "author",
+      "icon": "🧰",
+      "title": "作者工作台",
+      "desc": "仅绑定本机回环的本地浏览器工作台（离线演示 / 定义编辑 / 导出 / 写回）"
     }
   ],
   "commands": [
@@ -75,12 +81,12 @@
       "action": "set",
       "group": "save",
       "verify": "static",
-      "summary": "修改属性。Love/Kills/Room 自动同步 file0；HP/EXP/GOLD 等核心属性必须 --file file0；Room 支持中文房间名（须唯一名）",
+      "summary": "修改属性。Love/Kills/Room 自动同步 live 存档槽（file0/file9 按 mtime）；HP/EXP/GOLD 等核心属性必须 --file file0；Room 支持中文房间名（须唯一名）",
       "example": "set --key Love --value 20 --file file0",
       "notes": [
         "HP/maxhp 进战斗会被按 LV 重算——永久固定用 set-derived",
         "WEAPON/ARMOR 自动计算 AT/DF",
-        "HP/EXP/GOLD 等写 ini 会被警告（游戏只认 file0）",
+        "HP/EXP/GOLD 等写 ini 会被警告（游戏读 live 存档槽 file0/file9）",
         "--file file0 家族按 live 槽解析：存档目录 file0/file9 中 mtime 最新者生效（2026-11-28 实机发现存档点写 file9；并列 file0 优先；备份跟随 live 槽）"
       ]
     },
@@ -108,7 +114,7 @@
       "action": "set-derived",
       "group": "save",
       "verify": "sandbox",
-      "summary": "固定由 LV 推导的属性（HP/AT/DF/MAXHP）：写 file0 并改写游戏脚本阻止重算",
+      "summary": "固定由 LV 推导的属性（HP/AT/DF/MAXHP）：写 live 存档槽（file0/file9）并改写游戏脚本阻止重算",
       "example": "set-derived --key HP --value 50",
       "notes": [
         "永久改写 game.ios、对所有存档生效；恢复用 undo --value data_win"
@@ -683,7 +689,7 @@
       "summary": "游戏内冒烟测试：注入扁平触发块 + 标记文件 → steam 启动 → 断言 → 自动恢复原文件（FAIL 退出码 1；--keys osascript 需辅助功能权限）",
       "example": "smoke-test --value room_torielroom --key obj_cactus",
       "notes": [
-        "≈90 秒/次；环境敏感（无人值守开场动画可能卡住）；结束后自动还原并清理",
+        "≈90 秒/次；环境敏感（无人值守开场动画可能卡住）；结束后自动还原并清理（备份/恢复按 live 槽 file0/file9 的真实文件名）",
         "三段裁决（阶段 1.1）：started/triggered/restored 分判；verdict=unverified 退出码 2（启动失败/按键不可用/非 Steam 目标演练）——报告含 SMOKE_RESULT 机器行",
         "标记唯一（文件名含 run_id）+ 内容双钥（run/room/inst 字段级精确比对）；编辑目标非 Steam 安装路径时拒绝启动（DETERLINE_SMOKE_ALLOW_NONSTEAM=1 豁免）"
       ]
@@ -739,7 +745,7 @@
       "summary": "从命名快照恢复（⚠️ 覆盖 game.ios + live 存档槽 file0/file9）",
       "example": "experiment-restore --value \"test1\"",
       "notes": [
-        "恢复 game.ios + live 存档槽（file0/file9）；快照名按原槽名查找"
+        "恢复 game.ios + live 存档槽（file0/file9）；同名快照优先当前 live 槽名，其次另一槽快照"
       ]
     },
     {
@@ -856,7 +862,7 @@
       "summary": "恢复资产只读索引（O5 最小切片）：.bak/.snap/.sandbox/.deterline 工作区 → 类型/路径/恢复目标/mtime/大小（--hash 追加 SHA-256；--json 输出 deterline.backup-index/v1）；零写盘零 UTMT",
       "example": "backup-index --hash",
       "notes": [
-        "覆盖 game 旁（game.ios/data.win.bak*、game.ios.snap*、.deterline 工作区、legacy .sandbox）与存档目录（file0/undertale.ini/system_information_962/963 的 bak/snap）",
+        "覆盖 game 旁（game.ios/data.win.bak*、game.ios.snap*、.deterline 工作区、legacy .sandbox）与存档目录（file0/file9 的 bak/snap、undertale.ini、system_information_962/963）；非 live 槽历史备份照常索引（note 说明），不生成会改错文件的 undo 提示",
         "工作区行恢复提示用 --workspace；legacy 行不带参数；所有提示带 --dir 作用域，可直接粘贴执行",
         "工作区行尾附 manifest history 摘要；损坏 manifest 容错（标 manifest损坏 不崩溃）",
         "--json：stdout 纯 JSON（schema=deterline.backup-index/v1）；两侧定位均失败退出码 2；orphan 行含 note 字段（向后兼容增量）",
@@ -972,6 +978,19 @@
       "notes": [
         "CJK 依赖缺失仅提示（ASCII 样例可起步），不阻断",
         "JSON schema deterline.storyline-start/v1（checks/route/ready/next）"
+      ]
+    },
+    {
+      "action": "workbench",
+      "group": "author",
+      "verify": "static",
+      "summary": "本地作者工作台（17 号 D02）：仅绑定 127.0.0.1 的浏览器工作台——离线演示/打开定义 YAML/工程根层文件，同源校验、表单编辑、资源选择、离线导出与写回；--value 可选定义 YAML 或工程目录，缺省离线演示；--port 指定端口；Ctrl+C 关闭；不调用 UTMT/不启动游戏",
+      "example": "workbench --value storyline.yaml",
+      "notes": [
+        "--value 缺省 = 离线演示（纯合成模型与资源目录；不读写本地文件也不写盘）",
+        "--value 指向 YAML 文件 = file 模式（只读写该文件）；指向目录 = project 模式（仅根目录一层普通文件名，拒绝 /、\\、..、隐藏点开头）",
+        "--port 指定监听端口（缺省 8765；仅绑定本机回环 127.0.0.1/localhost；0 自动分配）；终端 Ctrl+C 关闭",
+        "写回复用事务层备份/journal；构建与应用仍在前台用 storyline-plan/build/apply CLI"
       ]
     }
   ]

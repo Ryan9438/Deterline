@@ -221,7 +221,7 @@ class EditPlan:
                 after = fingerprint(edit.content)
             before = edit.baseline or "(新文件)"
             print(f"预览 {edit.target}: {before} → {after}")
-            if edit.target.name not in {"file0", "undertale.ini"}:
+            if edit.target.name not in {"file0", "file9", "undertale.ini"}:
                 continue
             original = edit.target.read_bytes() if edit.baseline else b""
             replacement = edit.content if isinstance(edit.content, bytes) else edit.content.read_bytes()

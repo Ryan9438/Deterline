@@ -37,7 +37,7 @@ python install.py --yes       # 配合以上命令自动确认所有提示
 ## 命令总表（全量 · 自动生成）
 
 <!-- BEGIN generated:commands (SSOT: scripts/commands.json · python3 tools/gen_docs.py 生成，勿手改) -->
-> 全量 101 个命令 · 版本 2.6.0-rc6 · 由 `scripts/commands.json` 生成（改命令表 → 改 json → `python3 tools/gen_docs.py`）
+> 全量 102 个命令 · 版本 2.6.0-rc6 · 由 `scripts/commands.json` 生成（改命令表 → 改 json → `python3 tools/gen_docs.py`）
 > 验证级别（验收总原则，见 AUDIT_2026-11-07/01-ROADMAP §六）：**static** = 反编译/代码审查 · **sandbox** = 沙箱副本注入实测 · **in-game** = 游戏内启动实测
 
 ### 📁 存档编辑 — --file ini / --file file0，零依赖立即可用
@@ -45,10 +45,10 @@ python install.py --yes       # 配合以上命令自动确认所有提示
 | 命令 | 功能 | 验证 |
 |---|---|---|
 | `get --key Love` | 读取 INI 键值（--file file0 读核心属性） | static |
-| `set --key Love --value 20 --file file0` | 修改属性。Love/Kills/Room 自动同步 file0；HP/EXP/GOLD 等核心属性必须 --file file0；Room 支持中文房间名（须唯一名） | static |
+| `set --key Love --value 20 --file file0` | 修改属性。Love/Kills/Room 自动同步 live 存档槽（file0/file9 按 mtime）；HP/EXP/GOLD 等核心属性必须 --file file0；Room 支持中文房间名（须唯一名） | static |
 | `list` | 列出 INI 全部配置（--file file0 列 file0） | static |
 | `find --value 42 --file file0` | 在存档中按值搜索（file0 数值搜索） | static |
-| `set-derived --key HP --value 50` | 固定由 LV 推导的属性（HP/AT/DF/MAXHP）：写 file0 并改写游戏脚本阻止重算 | sandbox |
+| `set-derived --key HP --value 50` | 固定由 LV 推导的属性（HP/AT/DF/MAXHP）：写 live 存档槽（file0/file9）并改写游戏脚本阻止重算 | sandbox |
 | `reset-flags` | 重置屠杀线标记 | static |
 | `reset-all` | 全量重置（Boss/物品/击杀/plot），保留自定义 flag | static |
 | `create-system-info --value 962` | 创建屠杀线结局标记（962/963） | static |
@@ -66,7 +66,7 @@ python install.py --yes       # 配合以上命令自动确认所有提示
 > ⚠️ `get`: --file file0 家族按 live 槽解析：存档目录 file0/file9 中 mtime 最新者生效（2026-11-28 实机发现存档点写 file9；并列 file0 优先；备份跟随 live 槽）
 > ⚠️ `set`: HP/maxhp 进战斗会被按 LV 重算——永久固定用 set-derived
 > ⚠️ `set`: WEAPON/ARMOR 自动计算 AT/DF
-> ⚠️ `set`: HP/EXP/GOLD 等写 ini 会被警告（游戏只认 file0）
+> ⚠️ `set`: HP/EXP/GOLD 等写 ini 会被警告（游戏读 live 存档槽 file0/file9）
 > ⚠️ `set`: --file file0 家族按 live 槽解析：存档目录 file0/file9 中 mtime 最新者生效（2026-11-28 实机发现存档点写 file9；并列 file0 优先；备份跟随 live 槽）
 > ⚠️ `list`: --file file0 家族按 live 槽解析：存档目录 file0/file9 中 mtime 最新者生效（2026-11-28 实机发现存档点写 file9；并列 file0 优先；备份跟随 live 槽）
 > ⚠️ `find`: --file file0 家族按 live 槽解析：存档目录 file0/file9 中 mtime 最新者生效（2026-11-28 实机发现存档点写 file9；并列 file0 优先；备份跟随 live 槽）
@@ -102,7 +102,7 @@ python install.py --yes       # 配合以上命令自动确认所有提示
 > ⚠️ `recovery-clean`: 现场重分类：aborted-clean（回滚已成功）与全部 before 同判 not-started 可清；aborted-partial 混合分类拒绝
 > ⚠️ `recovery-clean`: 拒绝项不影响其他可清项执行（退出码 1 提示存在拒绝）
 > ⚠️ `recovery-clean`: 退出码：0=无可清项或全部已清；1=存在拒绝项；2=定位失败
-> ⚠️ `backup-index`: 覆盖 game 旁（game.ios/data.win.bak*、game.ios.snap*、.deterline 工作区、legacy .sandbox）与存档目录（file0/undertale.ini/system_information_962/963 的 bak/snap）
+> ⚠️ `backup-index`: 覆盖 game 旁（game.ios/data.win.bak*、game.ios.snap*、.deterline 工作区、legacy .sandbox）与存档目录（file0/file9 的 bak/snap、undertale.ini、system_information_962/963）；非 live 槽历史备份照常索引（note 说明），不生成会改错文件的 undo 提示
 > ⚠️ `backup-index`: 工作区行恢复提示用 --workspace；legacy 行不带参数；所有提示带 --dir 作用域，可直接粘贴执行
 > ⚠️ `backup-index`: 工作区行尾附 manifest history 摘要；损坏 manifest 容错（标 manifest损坏 不崩溃）
 > ⚠️ `backup-index`: --json：stdout 纯 JSON（schema=deterline.backup-index/v1）；两侧定位均失败退出码 2；orphan 行含 note 字段（向后兼容增量）
@@ -263,7 +263,7 @@ python install.py --yes       # 配合以上命令自动确认所有提示
 | `storyline-start --dir /path/game.ios --json` | 支线编排·作者起步路由（16 号计划包 31，只读）：环境诊断（python/dotnet/UTMT_CLI/CJK 依赖/样例路径/基线定位）+ 一条链路由（复制样例→改定义→计划→构建→应用→撤销/组合预览）；fatal 项缺失可行动提示且 ASCII 精简路径仍给出 | sandbox |
 
 > ⚠️ `verify-code`: V1 收窄版；注入实验后必跑，能区分活/死代码形态的指纹差异
-> ⚠️ `smoke-test`: ≈90 秒/次；环境敏感（无人值守开场动画可能卡住）；结束后自动还原并清理
+> ⚠️ `smoke-test`: ≈90 秒/次；环境敏感（无人值守开场动画可能卡住）；结束后自动还原并清理（备份/恢复按 live 槽 file0/file9 的真实文件名）
 > ⚠️ `smoke-test`: 三段裁决（阶段 1.1）：started/triggered/restored 分判；verdict=unverified 退出码 2（启动失败/按键不可用/非 Steam 目标演练）——报告含 SMOKE_RESULT 机器行
 > ⚠️ `smoke-test`: 标记唯一（文件名含 run_id）+ 内容双钥（run/room/inst 字段级精确比对）；编辑目标非 Steam 安装路径时拒绝启动（DETERLINE_SMOKE_ALLOW_NONSTEAM=1 豁免）
 > ⚠️ `diff-snapshots`: --key 基线文件，--value 对比文件
@@ -271,7 +271,7 @@ python install.py --yes       # 配合以上命令自动确认所有提示
 > ⚠️ `diff-snapshots`: 阶段 1.4：--expected JSON 声明允许改变的资源范围（strings/code/fonts: any 或名单；instances: {房间: [move,add,remove]} 操作词表）——范围外差异退出码 1
 > ⚠️ `diff-snapshots`: 显式 A/B 输入 read-through 直读（工作区选择不会替换任一输入）；--utmt-timeout 默认 300s（--detail 全量反汇编）
 > ⚠️ `experiment-snapshot`: 快照包含 game.ios + live 存档槽（file0/file9）；恢复写回 live 槽
-> ⚠️ `experiment-restore`: 恢复 game.ios + live 存档槽（file0/file9）；快照名按原槽名查找
+> ⚠️ `experiment-restore`: 恢复 game.ios + live 存档槽（file0/file9）；同名快照优先当前 live 槽名，其次另一槽快照
 > ⚠️ `storyline-plan`: 定义字段集 v1：schema/patch_id/room/npc(object,x,y,prompt,yes_text,no_text,range,yes_goto,yes_item,once)/flag_id/cjk
 > ⚠️ `storyline-plan`: npc.prompt 须含 \C 且 ≤3 行；分支文本不得含 \C；默认全 ASCII——顶层 cjk: true 声明中文组合（构建链先注入 CJK 字体栈 typer=31，渲染语义待 R2-CJK 实机收口）
 > ⚠️ `storyline-plan`: flag_id 为声明保留（模板 v1 不写入——无实机证据的写入路径禁用，12 §C2）；冲突=其他回执占用同 flag
@@ -302,6 +302,17 @@ python install.py --yes       # 配合以上命令自动确认所有提示
 > ⚠️ `storyline-pack`: 重建验收 = 解包文字写回 YAML → storyline-compose 重算语义指纹/defn_sha 与包内 expected 一致
 > ⚠️ `storyline-start`: CJK 依赖缺失仅提示（ASCII 样例可起步），不阻断
 > ⚠️ `storyline-start`: JSON schema deterline.storyline-start/v1（checks/route/ready/next）
+
+### 🧰 作者工作台 — 仅绑定本机回环的本地浏览器工作台（离线演示 / 定义编辑 / 导出 / 写回）
+
+| 命令 | 功能 | 验证 |
+|---|---|---|
+| `workbench --value storyline.yaml` | 本地作者工作台（17 号 D02）：仅绑定 127.0.0.1 的浏览器工作台——离线演示/打开定义 YAML/工程根层文件，同源校验、表单编辑、资源选择、离线导出与写回；--value 可选定义 YAML 或工程目录，缺省离线演示；--port 指定端口；Ctrl+C 关闭；不调用 UTMT/不启动游戏 | static |
+
+> ⚠️ `workbench`: --value 缺省 = 离线演示（纯合成模型与资源目录；不读写本地文件也不写盘）
+> ⚠️ `workbench`: --value 指向 YAML 文件 = file 模式（只读写该文件）；指向目录 = project 模式（仅根目录一层普通文件名，拒绝 /、\、..、隐藏点开头）
+> ⚠️ `workbench`: --port 指定监听端口（缺省 8765；仅绑定本机回环 127.0.0.1/localhost；0 自动分配）；终端 Ctrl+C 关闭
+> ⚠️ `workbench`: 写回复用事务层备份/journal；构建与应用仍在前台用 storyline-plan/build/apply CLI
 <!-- END generated:commands -->
 
 ---
@@ -316,13 +327,13 @@ python run.py --action list
 python run.py --action list --file file0
 python run.py --action find --value 42 --file file0
 
-# 修改属性（INI —— Love/Kills/Room 会自动同步 file0，游戏以 file0 为准）
+# 修改属性（INI —— Love/Kills/Room 会自动同步 live 存档槽（file0/file9 按 mtime），游戏以 live 槽为准）
 python run.py --action set --key Love --value 20
 python run.py --action set --key Kills --value 100
 python run.py --action set --key Room --value 43
 python run.py --action set --key Room --value "雪镇 - 船夫(妇)"   # 示例用唯一名；模糊名多匹配会报错并列出候选
 
-# 修改属性（file0 —— 核心属性都在这里，推荐直接改 file0）
+# 修改属性（file0 —— 核心属性都在这里，推荐直接改 live 存档槽；--file file0 读写 file0/file9 中 mtime 最新者）
 python run.py --action set --key Love --value 20 --file file0
 python run.py --action set --key HP --value 50 --file file0      # 写 maxhp（读档即显示 50；进战斗会被按 LV 重算，见下）
 python run.py --action set --key MAXHP --value 50 --file file0
@@ -333,7 +344,7 @@ python run.py --action set --key Kills --value 100 --file file0
 python run.py --action set --key WEAPON --value 52 --file file0  # 自动 AT+99
 python run.py --action set --key ARMOR --value 53 --file file0   # 自动 DF+99
 
-# 固定由 LV 推导的属性（HP/AT/DF）——写 file0 并改写游戏脚本，防止被重算
+# 固定由 LV 推导的属性（HP/AT/DF）——写 live 存档槽并改写游戏脚本，防止被重算
 # 游戏每次进战斗都会 maxhp=16+lv*4 / at=8+lv*2 / df=9+ceil(lv/4)，
 # 只 set file0 会被覆盖；set-derived 才能永久固定（会永久改写 game.ios，对所有存档生效）
 python run.py --action set-derived --key HP --value 50

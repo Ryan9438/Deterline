@@ -39,7 +39,8 @@ def live_save_path(save_dir: Path, *, announce: bool = True) -> Path:
     found.sort()
     path = found[-1][2]
     if announce and path.name != "file0":
-        print(f"提示: 当前生效存档槽为 {path.name}（mtime 最新；file0 为旧档）"
+        reason = "file0 为旧档" if (base / "file0").is_file() else "目录仅此槽"
+        print(f"提示: 当前生效存档槽为 {path.name}（{reason}）"
               f"——按 live 槽读写: {path}", file=sys.stderr)
     return path
 
@@ -459,4 +460,4 @@ def cmd_file0_set(save_dir: Path, key: str, value: str,
                 file=sys.stderr,
             )
 
-    print(f"✓ file0 [{idx}] {key}: {old} → {val}{hint}{auto_msg}")
+    print(f"✓ {path.name} [{idx}] {key}: {old} → {val}{hint}{auto_msg}")
