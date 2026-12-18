@@ -1,0 +1,54 @@
+{
+  "schema": "deterline.visual-request/v1",
+  "kind": "receipt",
+  "receipts": [
+    {
+      "schema": "deterline.storyline-build/v2",
+      "patch_id": "det_receipt_fixture",
+      "tool_version": "0.0.0-fixture",
+      "target": "fixture_game.ios",
+      "product": "fixture_product.ios",
+      "workspace": "fixture_workspace",
+      "defn_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "semantic_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "baseline_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "product_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "declared_diff": {
+        "rooms_changed": 1,
+        "instances_added": 2,
+        "strings_ops": 3,
+        "note": "合成回执证据（纯虚构）"
+      },
+      "ops_evidence": [
+        "synthetic-op-fixture-1",
+        "synthetic-op-fixture-2"
+      ],
+      "diagnostics": [],
+      "o7_structured": {
+        "counts": {
+          "rooms": 1,
+          "instances": 2,
+          "text": 3,
+          "script": 2,
+          "fonts": 1
+        }
+      }
+    },
+    {
+      "schema": "deterline.storyline-apply/v1",
+      "patch_id": "det_receipt_fixture",
+      "tool_version": "0.0.0-fixture",
+      "target": "fixture_game.ios",
+      "baseline_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "before_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "after_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "product_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "undo_after_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "status": "undone",
+      "backup": "fixture_game.ios.bak.20261218",
+      "backup_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "flag_id": 505,
+      "evidence": "合成事务回执：apply 已撤销（纯虚构）"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "schema": "deterline.visual-request/v1",
+  "kind": "room",
+  "defn_text": "# 17 号 F03 工程一 · 纸星回信扩展（原创；三房/四门/四 NPC/五状态）\n# 在 16 号三房样例基础上增加「回执信使」收尾节点（delivered → thanked）。\n# 门/NPC 坐标沿用 2026-11-28 实机窗口修正后的可走空地；前台走位仍待验。\nschema: deterline.storyline/v2\npatch_id: det_paper_star\nflag_id: 361\ncjk: true\nrooms:\n  start: room_ruins1\n  pickup: room_ruins2\n  turn_in: room_ruins4\nnpcs:\n  requester:\n    room: start\n    object: obj_npc_marker\n    x: 220\n    y: 280\n    range: 60\n    prompt: \"* 可以帮我送一封系着纸星的回信吗？& &         Yes         No      \\C \"\n    yes_text: \"* 太好了！纸星就停在隔壁谜题房里，& 请取来交给人偶房的长椅先生。/%%\"\n    no_text: \"* 好吧……那我自己想办法。/%%\"\n    once: true\n  star:\n    room: pickup\n    object: obj_npc_marker\n    x: 160\n    y: 150\n    range: 60\n    prompt: \"* 花坛边停着一颗纸折的星星。要捡起来吗？& &         Yes         No      \\C \"\n    yes_text: \"* 你小心地把纸星收进了口袋。/%%\"\n    no_text: \"* 你决定再看看四周。/%%\"\n    once: true\n  receiver:\n    room: turn_in\n    object: obj_npc_marker\n    x: 160\n    y: 150\n    range: 60\n    prompt: \"* 长椅上的先生收到了纸星回信，道了谢。/%%\"\n    once: true\n  courier:\n    room: turn_in\n    object: obj_npc_marker\n    x: 160\n    y: 220\n    range: 50\n    prompt: \"* 驿站的信使收下了回执：& 纸星的故事还会继续。/%%\"\n    once: true\ndoors:\n  to_pickup:\n    from: start\n    to: pickup\n    x: 150\n    y: 420\n    spawn_x: 150\n    spawn_y: 190\n  back_to_start:\n    from: pickup\n    to: start\n    x: 60\n    y: 120\n    spawn_x: 150\n    spawn_y: 320\n  to_turn_in:\n    from: pickup\n    to: turn_in\n    x: 150\n    y: 80\n    spawn_x: 150\n    spawn_y: 190\n  back_to_pickup:\n    from: turn_in\n    to: pickup\n    x: 150\n    y: 80\n    spawn_x: 150\n    spawn_y: 190\norder:\n  - npc:requester\n  - door:to_pickup\n  - npc:star\n  - door:to_turn_in\n  - npc:receiver\n  - npc:courier\n  - door:back_to_pickup\n  - door:back_to_start\nstates:\n  persistence: session\n  initial: not_started\n  not_started:\n  accepted:\n    enter:\n      npc: requester\n      answer: yes\n    require: not_started\n  rejected:\n    enter:\n      npc: requester\n      answer: no\n    require: not_started\n  carrying:\n    enter:\n      npc: star\n      answer: yes\n    require: accepted\n  delivered:\n    enter:\n      npc: receiver\n    require: carrying\n    code: 4\n  thanked:\n    enter:\n      npc: courier\n    require: delivered\n",
+  "options": {
+    "room_sizes": {
+      "start": [
+        320,
+        480
+      ],
+      "pickup": [
+        320,
+        480
+      ],
+      "turn_in": [
+        320,
+        240
+      ]
+    },
+    "viewport": [
+      0,
+      0,
+      320,
+      240
+    ],
+    "base_map": {
+      "kind": "schematic",
+      "label": "原创示意框（D03 合成样例；无真实背景图）"
+    }
+  }
+}

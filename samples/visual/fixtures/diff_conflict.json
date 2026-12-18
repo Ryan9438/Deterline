@@ -1,0 +1,229 @@
+{
+  "schema": "deterline.visual-request/v1",
+  "kind": "diff",
+  "sample_scope": {
+    "kind": "synthetic-o7-diff",
+    "label": "D03.37 storyline-compose 冲突证词（纯合成夹具）",
+    "note": "仅供 visual diff 演示；不含真实存档/游戏数据，sha256 均为合成占位"
+  },
+  "structured": {
+    "schema": "deterline.o7-diff/v1",
+    "patch_id": "det_conflict_fixture",
+    "counts": {
+      "rooms_changed": 1,
+      "instances_added": 2,
+      "instances_removed": 1,
+      "strings_ops": 3,
+      "code_added": 1,
+      "code_changed": 1,
+      "fonts_changed": 1,
+      "synthetic": true
+    },
+    "rooms": {
+      "added": [
+        "room_ruins5"
+      ],
+      "removed": [
+        "room_ruins0"
+      ],
+      "changed": {
+        "room_ruins4": {
+          "instances": {
+            "a": 2,
+            "b": 3
+          },
+          "note": "synthetic conflict detail（合成冲突差异）"
+        }
+      }
+    },
+    "vardeterline": {
+      "a": [
+        "vardet_conflict_alpha"
+      ],
+      "b": [
+        "vardet_conflict_beta"
+      ]
+    },
+    "strings": {
+      "ops": [
+        {
+          "op": "add",
+          "entry": {
+            "key": "det_conflict_fixture_alpha_yes",
+            "value": "* 合成冲突候选甲：回执文本"
+          }
+        },
+        {
+          "op": "change",
+          "entry": {
+            "key": "det_conflict_fixture_beta_choice",
+            "value": "* 合成冲突候选乙：选择文本"
+          }
+        },
+        {
+          "op": "add",
+          "entry": {
+            "key": "det_conflict_fixture_gamma_no",
+            "value": "* 合成多出项：未被 expected 声明"
+          }
+        }
+      ]
+    },
+    "instances": {
+      "added": [
+        {
+          "room": "room_ruins1",
+          "id": "inst_conflict_alpha",
+          "object": "obj_npc_marker",
+          "x": 220,
+          "y": 280
+        },
+        {
+          "room": "room_ruins4",
+          "id": "inst_conflict_extra",
+          "object": "obj_npc_marker",
+          "x": 160,
+          "y": 220
+        }
+      ],
+      "removed": [
+        {
+          "room": "room_ruins2",
+          "id": "inst_conflict_removed",
+          "object": "obj_npc_marker",
+          "x": 160,
+          "y": 150
+        }
+      ],
+      "moved": []
+    },
+    "code": {
+      "added": [
+        "gml_Script_conflict_alpha_step"
+      ],
+      "changed": [
+        "gml_Object_conflict_beta_step"
+      ],
+      "removed": [
+        "gml_Script_conflict_gamma_old"
+      ]
+    },
+    "fonts": {
+      "added": [
+        "font_conflict_alpha"
+      ],
+      "changed": [
+        "font_conflict_beta"
+      ],
+      "removed": []
+    }
+  },
+  "expected": {
+    "rooms": {
+      "added": [
+        "room_ruins5"
+      ],
+      "removed": [
+        "room_ruins0"
+      ],
+      "changed": {
+        "room_ruins4": {
+          "instances": {
+            "a": 2,
+            "b": 3
+          },
+          "note": "synthetic conflict detail（合成冲突差异）"
+        }
+      }
+    },
+    "instances": {
+      "added": [
+        {
+          "room": "room_ruins1",
+          "id": "inst_conflict_alpha",
+          "object": "obj_npc_marker",
+          "x": 220,
+          "y": 280
+        }
+      ],
+      "removed": [
+        {
+          "room": "room_ruins2",
+          "id": "inst_conflict_removed",
+          "object": "obj_npc_marker",
+          "x": 160,
+          "y": 150
+        },
+        {
+          "room": "room_ruins3",
+          "id": "inst_expected_missing",
+          "object": "obj_door_sample",
+          "x": 150,
+          "y": 80
+        }
+      ],
+      "moved": []
+    },
+    "text": {
+      "ops": [
+        {
+          "op": "add",
+          "entry": {
+            "key": "det_conflict_fixture_alpha_yes",
+            "value": "* 合成冲突候选甲：回执文本"
+          }
+        },
+        {
+          "op": "change",
+          "entry": {
+            "key": "det_conflict_fixture_beta_choice",
+            "value": "* 合成冲突候选乙：选择文本"
+          }
+        },
+        {
+          "op": "change",
+          "entry": {
+            "key": "det_conflict_fixture_delta_choice",
+            "value": "* 合成缺失项：expected 声明但 actual 未出现"
+          }
+        }
+      ]
+    },
+    "script": {
+      "added": [
+        "gml_Script_conflict_alpha_step"
+      ],
+      "changed": [
+        "gml_Object_conflict_beta_step"
+      ],
+      "removed": []
+    },
+    "fonts": {
+      "added": [
+        "font_conflict_alpha"
+      ],
+      "changed": [
+        "font_conflict_beta"
+      ],
+      "removed": []
+    }
+  },
+  "links": [
+    {
+      "ref": "npcs.alpha",
+      "resource": "room_ruins4"
+    },
+    {
+      "ref": "npcs.beta",
+      "resource": "det_conflict_fixture_beta_choice"
+    },
+    {
+      "ref": "doors.to_turn_in",
+      "resource": "added:room_ruins1:obj_npc_marker:220:280"
+    },
+    {
+      "ref": "npcs.alpha",
+      "resource": "gml_Script_conflict_alpha_step"
+    }
+  ]
+}

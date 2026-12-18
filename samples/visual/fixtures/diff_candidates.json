@@ -1,0 +1,140 @@
+{
+  "schema": "deterline.visual-request/v1",
+  "kind": "diff",
+  "structured": {
+    "schema": "deterline.o7-diff/v1",
+    "patch_id": "det_candidates_fixture",
+    "rooms": {
+      "added": [
+        "room_ruins5"
+      ],
+      "changed": {
+        "room_ruins1": {
+          "variant": "alpha"
+        }
+      }
+    },
+    "instances": {
+      "added": [
+        {
+          "room": "room_ruins1",
+          "id": "inst_candidate_alpha",
+          "object": "obj_npc_marker",
+          "x": 220,
+          "y": 280
+        }
+      ]
+    },
+    "strings": {
+      "ops": [
+        {
+          "op": "add",
+          "entry": {
+            "key": "det_candidates_fixture_alpha_yes",
+            "value": "* candidate A synthetic"
+          }
+        }
+      ]
+    },
+    "code": {
+      "added": [
+        "gml_Script_candidate_alpha"
+      ]
+    },
+    "fonts": {
+      "added": [
+        "font_candidate_alpha"
+      ]
+    }
+  },
+  "structured_b": {
+    "schema": "deterline.o7-diff/v1",
+    "patch_id": "det_candidates_fixture",
+    "rooms": {
+      "removed": [
+        "room_ruins0"
+      ],
+      "changed": {
+        "room_ruins2": {
+          "variant": "beta"
+        }
+      }
+    },
+    "instances": {
+      "added": [
+        {
+          "room": "room_ruins2",
+          "id": "inst_candidate_beta",
+          "object": "obj_npc_marker",
+          "x": 160,
+          "y": 150
+        }
+      ]
+    },
+    "strings": {
+      "ops": [
+        {
+          "op": "change",
+          "entry": {
+            "key": "det_candidates_fixture_beta_no",
+            "value": "* candidate B synthetic"
+          }
+        }
+      ]
+    },
+    "code": {
+      "changed": [
+        "gml_Script_candidate_beta"
+      ]
+    },
+    "fonts": {
+      "changed": [
+        "font_candidate_beta"
+      ]
+    }
+  },
+  "expected": {
+    "rooms": {
+      "added": [
+        "room_ruins5"
+      ],
+      "changed": {
+        "room_ruins1": {
+          "variant": "alpha"
+        }
+      }
+    },
+    "instances": {
+      "added": [
+        {
+          "room": "room_ruins1",
+          "id": "inst_candidate_alpha",
+          "object": "obj_npc_marker",
+          "x": 220,
+          "y": 280
+        }
+      ]
+    },
+    "text": {
+      "ops": [
+        {
+          "op": "add",
+          "entry": {
+            "key": "det_candidates_fixture_alpha_yes",
+            "value": "* candidate A synthetic"
+          }
+        }
+      ]
+    },
+    "script": {
+      "added": [
+        "gml_Script_candidate_alpha"
+      ]
+    },
+    "fonts": {
+      "added": [
+        "font_candidate_alpha"
+      ]
+    }
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "schema": "deterline.visual-request/v1",
+  "kind": "diff",
+  "structured": {
+    "schema": "deterline.o7-diff/v0",
+    "patch_id": "det_legacy_fixture",
+    "rooms_changed": [
+      "room_ruins1"
+    ],
+    "instances_added": [
+      [
+        "room_ruins2",
+        "inst_legacy_1",
+        "obj_npc_marker",
+        160,
+        150
+      ]
+    ],
+    "instances_removed": [],
+    "strings_ops": [
+      [
+        "add",
+        {
+          "key": "det_legacy_fixture_alpha_yes",
+          "value": "* synthetic legacy text（合成旧版样例）"
+        }
+      ]
+    ],
+    "code_added": [
+      "gml_Script_legacy_alpha"
+    ],
+    "code_changed": [
+      "gml_Object_legacy_beta"
+    ],
+    "fonts_changed": [
+      "font_legacy_alpha"
+    ]
+  },
+  "expected": {
+    "rooms": {
+      "changed": [
+        "room_ruins1"
+      ]
+    },
+    "instances": {
+      "added": [
+        [
+          "room_ruins2",
+          "inst_legacy_1",
+          "obj_npc_marker",
+          160,
+          150
+        ]
+      ]
+    },
+    "text": {
+      "ops": [
+        [
+          "add",
+          {
+            "key": "det_legacy_fixture_alpha_yes",
+            "value": "* synthetic legacy text（合成旧版样例）"
+          }
+        ]
+      ]
+    },
+    "script": {
+      "added": [
+        "gml_Script_legacy_alpha"
+      ],
+      "changed": [
+        "gml_Object_legacy_beta"
+      ]
+    },
+    "fonts": {
+      "changed": [
+        "font_legacy_alpha"
+      ]
+    }
+  }
+}

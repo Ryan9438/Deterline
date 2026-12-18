@@ -7,6 +7,7 @@
 - **B04 live 存档槽统一**：`--file file0` 家族（get/set/list/find/undo/list-backups/reset-all/reset-flags/quest-*、ini→槽同步、experiment 快照/恢复、doctor）按 `file0/file9` 中 mtime 最新者解析（并列 file0 优先；2026-11-28 实机存档点写 file9）；备份/恢复跟随 live 槽真实文件名，非 live 槽归档仅索引并给出安全 note。
 - **R-42 双席复核 findings 清偿**：backup-prune 非 live 槽归档不再泄漏 `slot:*` 伪 key / `backup None`（JSON `key=null` + `slot`/`backup_ts`、manifest `undo_key=null`）；experiment-restore 无槽位 fail-closed；backup-index 无槽 note 修正；run.py POSIX `execv` 信号直达；`--json`/帮助/文档措辞统一到 live 槽口径；help goldens 重录。
 - **D02 本地作者工作台**：`workbench`（仅绑定 127.0.0.1；demo/file/project 模式，静态资源白名单 + 事务层写回 + 导出 YAML/CLI 文本）——102 action；当批次 802 测试（follow-up 后 830 测试）。
+- **D03 可视推演**：`visual` action（103 action）+ 工作台「可视推演」tab——六种版本化只读 JSON 视图（route 房间/任务图 + groups/cross_links 与图差异、room 尺寸/视口/触发框/风险/内联 PNG 去重底图/camera_reference、session 状态机轨迹与含事件字段的首次分叉、text 分页/控制序列/字形/选择框 + `build_wrap` B03 自动折行模拟 + `camera_model`/`empty_box_signature`、diff O7 五类资源 expected/actual/A-B 并排/links/`sample_scope_b`、receipt build→apply→undo 链/哈希连续性/递归脱敏备份点）与 bundle 审核资料包（≤16 子请求/8MB 预算/title 脱敏）；严格顶层键/null 口径、`model` 仅 route/room/session/text 与 bundle 顶层、房间风险空间扫描+上限 500 与请求规模上限、base_maps 去重（ref 不含 name/data_base64）、深输入/非有限 JSON fail-closed、Host/Origin 端口严格匹配、CLI BOM 兼容；工作台 SPA 含 SVG 图/安全属性定位/键盘量测/view 坐标/底图/偏好/原始请求 JSON 载入/截图 SVG+bundle+最小记录导出；样例/夹具/复验清单与 D03.34 实测记录见 `samples/visual/`（D03.36–40）。D03 新增 194 测试（123 后端/CLI + 21 HTTP + 21 样例 + 29 UI 静态；另 Node 20+16）→ 全套 **1032** 测试通过；真实浏览器点击交互仍为待验卡。
 
 ## v2.6.0-rc6 — 2026-11-22（I 批次：B5 窗口 sandbox 跟进清偿）
 

@@ -37,6 +37,8 @@
             aria-controls="panel-resources" aria-selected="false" tabindex="-1">资源</button>
     <button type="button" role="tab" id="tab-history" data-tab="history"
             aria-controls="panel-history" aria-selected="false" tabindex="-1">历史差异</button>
+    <button type="button" role="tab" id="tab-visual" data-tab="visual"
+            aria-controls="panel-visual" aria-selected="false" tabindex="-1">可视推演</button>
     <button type="button" role="tab" id="tab-export" data-tab="export"
             aria-controls="panel-export" aria-selected="false" tabindex="-1">导出回执</button>
   </nav>
@@ -267,6 +269,365 @@
            aria-label="草稿与基线差异"></div>
       <h3>编辑历史（命令级）</h3>
       <ol id="editHistoryList" class="history-list"></ol>
+    </section>
+
+    <section id="panel-visual" class="tab-panel visual-panel" role="tabpanel"
+             aria-labelledby="tab-visual" data-panel="visual" hidden>
+      <h2>可视推演</h2>
+      <p class="hint">
+        对当前 v2 模型生成只读视图（route / room / session / text / diff / receipt）与审核资料包；
+        所有请求只读、不写盘、不读取真实游戏或存档文件、不调用 UTMT。输入变化只标记待刷新，点击「刷新当前视图」才发送请求。
+      </p>
+
+      <div class="card visual-toolbar-card">
+        <div class="visual-toolbar-row">
+          <div class="field">
+            <label for="visualKind">视图类型</label>
+            <select id="visualKind">
+              <option value="route">route · 房间图与任务图</option>
+              <option value="room">room · 房间几何与风险</option>
+              <option value="session">session · 状态机轨迹</option>
+              <option value="text">text · 对话文本预览</option>
+              <option value="diff">diff · 资源差异视图</option>
+              <option value="receipt">receipt · 回执阶段链</option>
+            </select>
+          </div>
+          <div class="field visual-refresh-field">
+            <button type="button" id="visualRefresh">刷新当前视图</button>
+          </div>
+          <div class="field visual-perf-field">
+            <span class="field-label">渲染统计</span>
+            <p id="visualPerf" class="hint visual-perf" aria-live="polite">尚未渲染</p>
+          </div>
+        </div>
+        <div id="visualStatus" class="visual-status" role="status"
+             aria-live="polite" aria-atomic="true">选择视图后点击「刷新当前视图」。</div>
+        <p id="visualDirtyHint" class="hint visual-dirty-hint"
+           aria-live="polite"></p>
+        <ul id="visualWarnings" class="warning-list visual-warnings"
+            role="status" aria-live="polite"></ul>
+        <p id="visualA11y" class="hint visual-a11y"></p>
+        <div id="visualLegend" class="visual-legend" role="group"
+             aria-label="图例与视觉编码说明"></div>
+      </div>
+
+      <div id="visualControls" class="card visual-controls-card">
+        <h3>输入参数（只读推演）</h3>
+
+        <div id="visualRouteControls" class="visual-controls"
+             data-visual-kind="route">
+          <h4>route · 房间图 / 任务图 / 图差异</h4>
+          <div class="toolbar">
+            <div class="field">
+              <label for="visualRouteStart">起点房间</label>
+              <select id="visualRouteStart"></select>
+            </div>
+            <div class="field">
+              <label for="visualRouteGoals">目标房间（逗号分隔，或下方勾选）</label>
+              <input id="visualRouteGoals" type="text" autocomplete="off"
+                     placeholder="alias1, alias2">
+            </div>
+          </div>
+          <div id="visualRouteGoalList" class="checkbox-list visual-checklist"
+               role="group" aria-label="目标房间复选框"></div>
+          <fieldset class="visual-fieldset">
+            <legend>关闭的门（可多选，显示为虚线 + ⊘ 关闭）</legend>
+            <div id="visualRouteClosedList" class="checkbox-list visual-checklist"
+                 role="group" aria-label="关闭的门多选"></div>
+          </fieldset>
+          <fieldset class="visual-fieldset">
+            <legend>折叠分组（来自当前 route 视图；折叠后仍显示跨组边）</legend>
+            <div id="visualRouteCollapsed" class="checkbox-list visual-checklist"
+                 role="group" aria-label="折叠分组多选"></div>
+          </fieldset>
+          <label for="visualCompareText">候选 B 定义 YAML（可选，用于 graph_diff 比较）</label>
+          <textarea id="visualCompareText" rows="6" spellcheck="false"
+                    placeholder="粘贴候选 B 的 v2 定义 YAML 原文；只读比较，不会写盘"></textarea>
+          <p class="hint">
+            节点与边可用鼠标点击或 Tab 聚焦后按 Enter 定位到「表单」页对应定义；
+            候选 B 仅作为比较文本发送，不会保存为文件或偏好。
+          </p>
+        </div>
+
+        <div id="visualRoomControls" class="visual-controls"
+             data-visual-kind="room" hidden>
+          <h4>room · 房间几何 / 视口 / 触发框 / 风险 / 底图</h4>
+          <div class="toolbar">
+            <div class="field">
+              <label for="visualRoomSelect">显示房间</label>
+              <select id="visualRoomSelect"></select>
+            </div>
+            <div class="field">
+              <label for="visualRoomViewportX">视口 x（留空=默认）</label>
+              <input id="visualRoomViewportX" type="number" step="1" inputmode="numeric"
+                     autocomplete="off" placeholder="留空=服务端默认">
+            </div>
+            <div class="field">
+              <label for="visualRoomViewportY">视口 y</label>
+              <input id="visualRoomViewportY" type="number" step="1" inputmode="numeric"
+                     autocomplete="off" placeholder="留空=默认">
+            </div>
+            <div class="field">
+              <label for="visualRoomViewportW">视口 w</label>
+              <input id="visualRoomViewportW" type="number" step="1" inputmode="numeric"
+                     autocomplete="off" placeholder="留空=默认">
+            </div>
+            <div class="field">
+              <label for="visualRoomViewportH">视口 h</label>
+              <input id="visualRoomViewportH" type="number" step="1" inputmode="numeric"
+                     autocomplete="off" placeholder="留空=默认">
+            </div>
+          </div>
+          <div class="toolbar visual-basemap-row">
+            <div class="field">
+              <label for="visualRoomBaseInput">导入底图 PNG（仅内存读取为 base64，不落盘）</label>
+              <input id="visualRoomBaseInput" type="file" accept=".png,image/png">
+            </div>
+            <div class="field">
+              <span class="field-label">底图控制</span>
+              <button type="button" id="visualRoomBaseClear">清除底图（回到 schematic）</button>
+            </div>
+          </div>
+          <p id="visualRoomBaseInfo" class="hint" aria-live="polite">
+            尚未导入底图：使用原创示意框（schematic）。
+          </p>
+          <p class="hint">
+            鼠标移动 / 点击 SVG 更新世界坐标读数；方向键逐步移动光标坐标（Shift+方向键每次 10px）；
+            实体列表按钮可用方向键切换并读取坐标、range 与触发框量测。底图只接受后端校验通过的内联 PNG 数据。
+          </p>
+        </div>
+
+        <div id="visualSessionControls" class="visual-controls"
+             data-visual-kind="session" hidden>
+          <h4>session · 事件构造器与候选 B 轨迹</h4>
+          <div class="toolbar">
+            <div class="field">
+              <label for="visualSessionNpc">NPC（trigger）</label>
+              <select id="visualSessionNpc"></select>
+            </div>
+            <div class="field">
+              <label for="visualSessionAnswer">answer（仅 \C 选择 NPC）</label>
+              <select id="visualSessionAnswer">
+                <option value="">（无 / 不指定）</option>
+                <option value="yes">yes</option>
+                <option value="no">no</option>
+              </select>
+            </div>
+            <div class="field">
+              <span class="field-label">添加事件</span>
+              <button type="button" id="visualAddTrigger">添加 trigger（触发）</button>
+            </div>
+          </div>
+          <div class="toolbar">
+            <div class="field">
+              <label for="visualSessionRoom">reenter 房间（可选）</label>
+              <select id="visualSessionRoom"></select>
+            </div>
+            <div class="field">
+              <span class="field-label">重进 / 存档</span>
+              <div class="button-row visual-inline-buttons">
+                <button type="button" id="visualAddReenter">添加 reenter（重进）</button>
+                <button type="button" id="visualAddSave">添加 save（保存）</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="visualSessionLoadCode">load code（可选整数）</label>
+              <input id="visualSessionLoadCode" type="number" step="1"
+                     inputmode="numeric" autocomplete="off" placeholder="留空=不指定">
+            </div>
+            <div class="field">
+              <span class="field-label">读取 / 步进</span>
+              <div class="button-row visual-inline-buttons">
+                <button type="button" id="visualAddLoad">添加 load（读取）</button>
+                <button type="button" id="visualSessionStep">从当前 trace 步进</button>
+                <button type="button" id="visualSessionClear">清空轨迹</button>
+              </div>
+            </div>
+          </div>
+          <h5>当前 trace 事件（可删除）</h5>
+          <ol id="visualSessionTraceList" class="visual-trace-list"
+              aria-live="polite"></ol>
+          <label for="visualTraceB">候选 B 轨迹 JSON（可选，粘贴事件数组，例如 [{"event":"trigger","npc":"greeter","answer":"yes"}]）</label>
+          <textarea id="visualTraceB" rows="4" spellcheck="false"
+                    placeholder='[{"event":"trigger","npc":"greeter","answer":"yes"}]'></textarea>
+          <p class="hint">
+            保存 / 读取 / 重进由服务端会话模拟按声明层状态机解释；工作台只读展示，不读写真实存档。
+          </p>
+        </div>
+
+        <div id="visualTextControls" class="visual-controls"
+             data-visual-kind="text" hidden>
+          <h4>text · 语言 / 字体 / 行宽 / 字形</h4>
+          <div class="toolbar">
+            <div class="field">
+              <label for="visualTextNpc">NPC</label>
+              <select id="visualTextNpc"></select>
+            </div>
+            <div class="field">
+              <label for="visualTextLanguage">language</label>
+              <select id="visualTextLanguage">
+                <option value="zh">zh（中文）</option>
+                <option value="en">en（英文）</option>
+                <option value="mixed">mixed（混合）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="visualTextFont">font</label>
+              <select id="visualTextFont">
+                <option value="typer31_cjk">typer31_cjk</option>
+                <option value="pixel_ascii">pixel_ascii</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="visualTextLineWidth">line_width（留空=默认）</label>
+              <input id="visualTextLineWidth" type="number" min="1" step="1"
+                     inputmode="numeric" autocomplete="off" placeholder="留空=默认">
+            </div>
+            <div class="field">
+              <label for="visualTextGlyphChars">glyph_chars（可选字形清单）</label>
+              <input id="visualTextGlyphChars" type="text" autocomplete="off"
+                     placeholder="例如：你好世界，可留空">
+            </div>
+            <div class="field">
+              <label for="visualTextPreviewField">导出预览字段</label>
+              <select id="visualTextPreviewField">
+                <option value="prompt">prompt</option>
+                <option value="yes_text">yes_text</option>
+                <option value="no_text">no_text</option>
+              </select>
+            </div>
+          </div>
+          <p id="visualTextExportHint" class="hint" aria-live="polite">
+            刷新 text 视图后可导出当前预览的原创 SVG 与身份 JSON。
+          </p>
+        </div>
+
+        <div id="visualDiffControls" class="visual-controls"
+             data-visual-kind="diff" hidden>
+          <h4>diff · 结构化差异 / expected / 候选 B / links</h4>
+          <div class="toolbar">
+            <div class="field">
+              <label for="visualDiffFile">选择 structured JSON 文件（读取到文本域）</label>
+              <input id="visualDiffFile" type="file" accept=".json,application/json">
+            </div>
+            <div class="field">
+              <span class="field-label">清空输入</span>
+              <button type="button" id="visualDiffClear">清空 diff 输入</button>
+            </div>
+          </div>
+          <label for="visualStructuredInput">structured JSON（必需，A 侧 O7 差异）</label>
+          <textarea id="visualStructuredInput" rows="6" spellcheck="false"
+                    placeholder='{"schema":"deterline.o7-diff/v1",...}'></textarea>
+          <div class="grid-two visual-diff-inputs">
+            <div>
+              <label for="visualDiffExpected">expected JSON（可选）</label>
+              <textarea id="visualDiffExpected" rows="5" spellcheck="false"
+                        placeholder="可选：expected 资源声明 JSON"></textarea>
+            </div>
+            <div>
+              <label for="visualDiffStructuredB">structured_b JSON（可选，候选 B 并排）</label>
+              <textarea id="visualDiffStructuredB" rows="5" spellcheck="false"
+                        placeholder="可选：候选 B structured JSON"></textarea>
+            </div>
+          </div>
+          <label for="visualDiffLinks">links JSON（可选，[{ref, resource}] 列表）</label>
+          <textarea id="visualDiffLinks" rows="3" spellcheck="false"
+                    placeholder='[{"ref":"npcs.greeter","resource":"npc_greeter"}]'></textarea>
+          <p id="visualDiffParseError" class="visual-parse-error" role="alert"
+             aria-live="assertive"></p>
+          <p class="hint">JSON 解析失败时仅在本页提示，不发送请求、不写盘。</p>
+        </div>
+
+        <div id="visualReceiptControls" class="visual-controls"
+             data-visual-kind="receipt" hidden>
+          <h4>receipt · 回执文件与阶段筛选</h4>
+          <div class="toolbar">
+            <div class="field">
+              <label for="visualReceiptInput">选择回执 JSON 文件（可多选，读取为列表）</label>
+              <input id="visualReceiptInput" type="file" accept=".json,application/json" multiple>
+            </div>
+            <div class="field">
+              <label for="visualStageFilter">阶段筛选</label>
+              <select id="visualStageFilter">
+                <option value="all">all（全部 build / apply / undo）</option>
+                <option value="build">build（构建）</option>
+                <option value="apply">apply（应用）</option>
+                <option value="undo">undo（撤销）</option>
+              </select>
+            </div>
+            <div class="field">
+              <span class="field-label">清空回执</span>
+              <button type="button" id="visualReceiptClear">清空已读回执</button>
+            </div>
+          </div>
+          <div id="visualReceiptSummary" class="visual-receipt-summary"
+               aria-live="polite">尚未选择回执文件（仍可生成全缺失阶段链与补齐建议）。</div>
+          <p id="visualReceiptParseError" class="visual-parse-error" role="alert"
+             aria-live="assertive"></p>
+          <p class="hint">
+            回执仅保存于本页内存供只读解释；工作台不执行命令、不读取磁盘备份或游戏文件，实际恢复/重放请回前台 CLI。
+          </p>
+        </div>
+
+        <div id="visualRawControls" class="visual-controls visual-raw-request">
+          <h4>高级：载入 visual 请求 JSON（原样只读请求，覆盖当前参数）</h4>
+          <div class="toolbar">
+            <div class="field">
+              <label for="visualRequestFile">选择请求 JSON 文件（读取到下方文本域）</label>
+              <input id="visualRequestFile" type="file" accept=".json,application/json">
+            </div>
+            <div class="field">
+              <span class="field-label">原样请求控制</span>
+              <div class="button-row visual-inline-buttons">
+                <button type="button" id="visualRequestApply">校验并应用请求 JSON</button>
+                <button type="button" id="visualRequestClear">清除原样请求（回到参数构造）</button>
+              </div>
+            </div>
+          </div>
+          <label for="visualRequestJson">visual 请求 JSON（对象；可粘贴 samples/visual/requests/*.json 后点击应用）</label>
+          <textarea id="visualRequestJson" rows="8" spellcheck="false"
+                    placeholder='{"schema":"deterline.visual-request/v1","kind":"route","defn_text":"..."}'></textarea>
+          <p id="visualRequestParseError" class="visual-parse-error" role="alert"
+             aria-live="assertive"></p>
+          <p class="hint">
+            原样请求会直接作为 POST /api/visual 请求体发送（不附加 model；只读、不写盘）；
+            route / room / session / text / diff / receipt / bundle 返回视图均按返回类型渲染。
+          </p>
+        </div>
+      </div>
+
+      <div class="card visual-measure-card">
+        <h3>坐标与量测（room 视图）</h3>
+        <p id="visualCoordReadout" class="visual-coord-readout"
+           aria-live="polite">(x, y) —</p>
+        <p id="visualMeasureReadout" class="hint" aria-live="polite">
+          在 room 视图移动鼠标或点击实体，读取房内世界坐标、range 与触发框尺寸。
+        </p>
+      </div>
+
+      <div id="visualResult" class="visual-result" role="region"
+           aria-label="可视推演结果"></div>
+
+      <div class="card visual-export-card">
+        <h3>截图导出、审核资料包与 CLI 交接</h3>
+        <div class="button-row">
+          <button type="button" id="visualExportShot">导出当前对话预览（SVG + JSON）</button>
+          <button type="button" id="visualExportBundle">导出审核资料包 JSON（bundle）</button>
+          <button type="button" id="visualExportReceipt">导出当前阶段最小记录 JSON</button>
+        </div>
+        <p id="visualExportStatus" class="hint visual-export-status"
+           aria-live="polite"></p>
+        <div id="visualBundleSummary" class="visual-bundle-summary"
+             aria-live="polite"></div>
+        <label for="visualHandoff">CLI 交接文本（占位路径，工作台不执行）</label>
+        <pre id="visualHandoff" class="code-block" tabindex="0">python run.py --action visual --value &lt;request.json&gt; --json</pre>
+        <div class="button-row">
+          <button type="button" id="visualCopyHandoff">复制交接命令</button>
+        </div>
+        <p class="hint">
+          审核资料包与回执最小记录仅含后端脱敏数据（路径 basename），不包含本机绝对路径；实际操作回前台 CLI，工作台不写盘。
+        </p>
+      </div>
     </section>
 
     <section id="panel-export" class="tab-panel" role="tabpanel"

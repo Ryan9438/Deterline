@@ -20,12 +20,14 @@ from importlib import resources
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from .. import errors, storyline, transactions
+from .. import errors, storyline, transactions, visual
 from ..storyline import projection
 from . import core
 
 MAX_BODY = 2 * 1024 * 1024
 DEFAULT_PORT = 8765
+MAX_VISUAL_NESTING_DEPTH = 8
+MODEL_KINDS = ("route", "room", "session", "text")
 WORKBENCH_HEADER = "X-Deterline-Workbench"
 ASSET_DIR_NAME = "workbench_assets"
 STATIC_FILES = {
@@ -34,6 +36,11 @@ STATIC_FILES = {
     "model.js": "application/javascript; charset=utf-8",
     "app.js": "application/javascript; charset=utf-8",
 }
+
+
+def _reject_json_constant(_token):
+    """严格 JSON：拒绝 NaN / Infinity / -Infinity 常量。"""
+    raise ValueError("JSON 不接受非有限数值常量")
 
 
 def _tool_version() -> str:
@@ -270,6 +277,13 @@ def _meta_payload(state: WorkbenchState) -> dict:
         "demo_model": core.DEMO_MODEL,
         "demo_text": core.DEMO_TEXT,
         "resource_catalog": core.RESOURCE_CATALOG,
+        "visual": {
+            "schema": visual.VISUAL_SCHEMA,
+            "request_schema": visual.REQUEST_SCHEMA,
+            "bundle_schema": visual.BUNDLE_SCHEMA,
+            "kinds": list(visual.REQUEST_KINDS),
+            "views": list(visual.VIEW_KINDS),
+        },
         "project": state.describe(),
         "requirements": {
             "utmt": (
@@ -291,6 +305,103 @@ def _asset_path(name: str):
     return (resources.files("deterline") / ASSET_DIR_NAME / name)
 
 
+def _serialize_visual_model(model) -> str:
+    """model → 同源校验通过的 v2 定义文本（visual 请求替换用）。"""
+    try:
+        try:
+            text = core.serialize_definition(model)
+        except errors.ValidationError as exc:
+            message = str(exc)
+            code = getattr(exc, "code", None) \
+                or core._classify_message(message) or "validation"
+            err = errors.ValidationError(message)
+            err.code = code
+            raise err from None
+        result = core.validate_definition(text)
+        if not result.get("ok"):
+            errors_list = result.get("errors") or []
+            first = errors_list[0] if errors_list else {}
+            message = first.get("message") or "模型未通过同源校验"
+            code = first.get("code") or result.get("stage") or "validation"
+            err = errors.ValidationError(message)
+            err.code = code
+            raise err
+        if result.get("read_only") or result.get("version") == "v1":
+            err = errors.ValidationError(
+                "visual 仅支持 v2 定义模型（v1 只读且没有 doors/states 图；"
+                "请先迁移为 v2）")
+            err.code = "read_only"
+            raise err
+        return text
+    except RecursionError:
+        err = errors.ValidationError(
+            "模型嵌套过深（结构层级超过限制），拒绝序列化/校验")
+        err.code = "shape"
+        raise err from None
+    except MemoryError:
+        err = errors.ValidationError("模型过大，无法序列化/校验")
+        err.code = "shape"
+        raise err from None
+
+
+def _materialize_visual_request(payload, default_text=None, depth=0):
+    """把 visual 请求中的工作台 model 替换为 defn_text（有界递归 bundle）。
+
+    - model 仅适用于 route/room/session/text 与 bundle 顶层：
+      * 前四种 kind 带 model：序列化为 defn_text 并移除 model；
+      * bundle 顶层带 model：序列化后作为子请求的 default_text（不给
+        bundle 顶层注入 defn_text）；
+      * diff/receipt（或未知 kind，含 bundle 子请求）带 model：明确拒绝，
+        避免注入 defn_text 退化成“未知顶层字段”错误。
+    - model 与 defn_text 互斥（同时出现明确拒绝，不静默覆盖；优先于 kind
+      检查）。
+    - 顶层 default_text 仅在子请求既无 model 又无 defn_text 且 kind 为
+      route/room/session/text 时注入。
+    - 显式深度上限防止深层 bundle/JSON 触发 RecursionError。
+    """
+    if not isinstance(payload, dict):
+        return payload
+    if depth > MAX_VISUAL_NESTING_DEPTH:
+        raise errors.ValidationError(
+            f"visual 请求嵌套过深（bundle 超过 {MAX_VISUAL_NESTING_DEPTH} 层），"
+            "已拒绝")
+    out = dict(payload)
+    kind = out.get("kind")
+    has_model = "model" in out
+    has_defn_text = "defn_text" in out
+    if has_model and has_defn_text:
+        raise errors.ValidationError(
+            "visual 请求同时包含 model 与 defn_text——只能给一个"
+            "（或由前端只发 model）")
+    if has_model:
+        if kind not in MODEL_KINDS and kind != "bundle":
+            kind_label = (
+                kind if isinstance(kind, str) and kind else "<unknown>")
+            raise errors.ValidationError(
+                f"visual {kind_label} 请求不使用 model（仅 "
+                "route/room/session/text 与 bundle 顶层可带 model）")
+        text = _serialize_visual_model(out.get("model"))
+        out.pop("model")
+        if kind == "bundle":
+            default_text = text
+        else:
+            out["defn_text"] = text
+    elif (default_text is not None
+          and kind in MODEL_KINDS
+          and not has_defn_text):
+        out["defn_text"] = default_text
+    if kind == "bundle":
+        requests = out.get("requests")
+        if isinstance(requests, list):
+            out["requests"] = [
+                _materialize_visual_request(
+                    child, default_text, depth=depth + 1)
+                if isinstance(child, dict) else child
+                for child in requests
+            ]
+    return out
+
+
 class WorkbenchHandler(BaseHTTPRequestHandler):
     server_version = "DeterlineWorkbench/1.0"
 
@@ -304,7 +415,18 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
 
     def _send_json(self, status: int, payload: dict, *, send_body: bool = True):
-        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        try:
+            body = json.dumps(
+                payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        except (TypeError, ValueError, RecursionError):
+            # 响应序列化失败（如非有限浮点/不可序列化对象）：返回统一错误体，
+            # 不把内部异常堆栈或非法字面量写进响应。
+            status = 500
+            body = json.dumps({
+                "ok": False,
+                "error": "响应序列化失败（包含非有限数值或不可序列化内容）",
+                "code": "internal",
+            }, ensure_ascii=False, allow_nan=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -384,10 +506,15 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
         if not raw:
             raise _HttpError(400, "请求体不能为空", code="invalid_json")
         try:
-            data = json.loads(raw.decode("utf-8"))
+            data = json.loads(
+                raw.decode("utf-8"), parse_constant=_reject_json_constant)
+        except RecursionError:
+            raise _HttpError(
+                400, "JSON 嵌套过深或格式非法", code="invalid_json")
         except (UnicodeDecodeError, ValueError):
             raise _HttpError(
-                400, "请求体不是合法 JSON", code="invalid_json")
+                400, "请求体不是合法 JSON（不接受非有限数值常量）",
+                code="invalid_json")
         if not isinstance(data, dict):
             raise _HttpError(
                 400, "请求体必须是 JSON 对象", code="invalid_request")
@@ -423,9 +550,11 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             return False
         if hostname not in ("127.0.0.1", "localhost"):
             return False
-        if port is not None and port != self._bound_port():
-            return False
-        return True
+        bound_port = self._bound_port()
+        if port is None:
+            # Host 缺省端口等价 HTTP 默认端口 80；仅绑定 80 时允许
+            return bound_port == 80
+        return port == bound_port
 
     def _origin_header_allowed(self, raw) -> bool:
         if not isinstance(raw, str):
@@ -446,23 +575,29 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             return False
         if parsed.path not in ("", "/") or parsed.query or parsed.fragment:
             return False
-        if port is not None and port != self._bound_port():
-            return False
-        return True
+        bound_port = self._bound_port()
+        if port is not None:
+            return port == bound_port
+        # Origin 缺省端口按协议默认端口判断：http=80，https=443
+        default_port = 80 if parsed.scheme == "http" else 443
+        return bound_port == default_port
 
     def _validate_request_origin(self):
         hosts = self.headers.get_all("Host") or []
         if len(hosts) != 1 or not self._host_header_allowed(hosts[0]):
             raise _HttpError(
                 403,
-                "Host 头必须是本机回环（127.0.0.1 或 localhost，端口须与"
-                "工作台一致），已拒绝",
+                "Host 头必须是本机回环（127.0.0.1 或 localhost）；缺省端口仅"
+                "绑定 80 时允许，显式端口须与工作台端口一致，已拒绝",
                 code="invalid_host")
         origins = self.headers.get_all("Origin") or []
         for raw in origins:
             if not self._origin_header_allowed(raw):
                 raise _HttpError(
-                    403, "Origin 头必须是本机回环来源，已拒绝", code="invalid_origin")
+                    403,
+                    "Origin 头必须是本机回环来源；http 缺省端口须绑定 80、"
+                    "https 缺省端口须绑定 443，显式端口须与工作台一致，已拒绝",
+                    code="invalid_origin")
 
     # -- dispatch -----------------------------------------------------------
 
@@ -572,6 +707,9 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             if raw_path == "/api/file":
                 self._handle_file_post(state)
                 return
+            if raw_path == "/api/visual":
+                self._handle_visual()
+                return
             raise _HttpError(404, "未知路径")
         except _HttpError as exc:
             self._send_http_error(exc)
@@ -650,6 +788,28 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             result.setdefault("code", result.get("stage") or "validation")
         result["text"] = text
         self._send_json(200, result)
+
+    def _handle_visual(self):
+        data = self._read_json()
+        try:
+            request = _materialize_visual_request(data)
+            view = visual.build_view(request)
+        except errors.ValidationError as exc:
+            code = getattr(exc, "code", None) or "validation"
+            self._send_json(400, {
+                "ok": False,
+                "error": str(exc),
+                "code": code,
+            })
+            return
+        except RecursionError:
+            self._send_json(400, {
+                "ok": False,
+                "error": "visual 请求或输出嵌套过深，已拒绝",
+                "code": "validation",
+            })
+            return
+        self._send_json(200, {"ok": True, **view})
 
     def _handle_file_get(self, state: WorkbenchState):
         name = self._query_name()

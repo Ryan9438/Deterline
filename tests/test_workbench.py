@@ -714,10 +714,11 @@ class TestHttpDemoBoundary(_ServerMixin, unittest.TestCase):
         self.assertEqual(payload["code"], "internal")
 
     def test_host_and_origin_validation(self):
-        # 伪造 Host 拒绝
+        # 伪造 Host 拒绝（随机高端口下缺端口 Host 也拒绝）
         for host in ("evil.example", "127.0.0.1.evil.example",
                      "localhost.evil.example", "127.0.0.1:1",
-                     "192.168.1.5", "evil.example@127.0.0.1"):
+                     "192.168.1.5", "evil.example@127.0.0.1",
+                     "127.0.0.1", "localhost"):
             with self.subTest(host=host):
                 raw = ("GET /api/meta HTTP/1.1\r\n"
                        f"Host: {host}\r\n"
@@ -734,10 +735,12 @@ class TestHttpDemoBoundary(_ServerMixin, unittest.TestCase):
                     self.port, "/api/meta",
                     headers={"Host": f"{host}:{self.port}"})
                 self.assertEqual(status, 200)
-        # 伪造 Origin 拒绝
+        # 伪造 Origin 拒绝（随机高端口下缺端口 Origin 也拒绝）
         for origin in ("http://evil.example", "null",
                        f"http://evil.example:{self.port}",
-                       f"http://127.0.0.1:{self.port + 1}"):
+                       f"http://127.0.0.1:{self.port + 1}",
+                       "http://127.0.0.1", "http://localhost",
+                       "https://127.0.0.1", "https://localhost"):
             with self.subTest(origin=origin):
                 status, _headers, payload, _raw = _http(
                     self.port, "/api/meta", headers={"Origin": origin})

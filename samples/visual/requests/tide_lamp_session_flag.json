@@ -1,0 +1,22 @@
+{
+  "schema": "deterline.visual-request/v1",
+  "kind": "session",
+  "defn_text": "# 17 号 D03 合成样例：persistence=flag 值域演示（纯虚构，不对应真实游戏数据）\nschema: deterline.storyline/v2\npatch_id: det_visual_flag_sample\nflag_id: 505\ncjk: true\nrooms:\n  camp: room_sample_camp\nnpcs:\n  guide:\n    room: camp\n    object: obj_npc_marker\n    x: 160\n    y: 120\n    range: 60\n    prompt: \"* 营火边贴着两张路签，要抽一张吗？&         Yes         No      \\C \"\n    yes_text: \"* 你抽到一张写着「启程」的路签。/%%\"\n    no_text: \"* 你把路签放回原处。/%%\"\n    once: true\norder:\n  - npc:guide\nstates:\n  persistence: flag\n  initial: idle\n  idle:\n    code: 10\n  started:\n    enter:\n      npc: guide\n      answer: yes\n    require: idle\n    code: 20\n  declined:\n    enter:\n      npc: guide\n      answer: no\n    require: idle\n    code: 30\n",
+  "trace": [
+    {
+      "event": "trigger",
+      "npc": "guide",
+      "answer": "yes"
+    },
+    {
+      "event": "save"
+    },
+    {
+      "event": "load"
+    },
+    {
+      "event": "load",
+      "code": 999
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "schema": "deterline.visual-request/v1",
+  "kind": "diff",
+  "structured": {
+    "schema": "deterline.o7-diff/v1",
+    "patch_id": "det_incomparable_fixture",
+    "sample_scope": {
+      "kind": "synthetic-sample",
+      "scope": "fixture_scope_a",
+      "note": "A：仅 room_ruins1 的合成采样，未提供 expected"
+    },
+    "rooms": {
+      "changed": {
+        "room_ruins1": {
+          "note": "scope A synthetic"
+        }
+      }
+    },
+    "instances": {
+      "added": [
+        {
+          "room": "room_ruins1",
+          "id": "inst_scope_a",
+          "object": "obj_npc_marker",
+          "x": 220,
+          "y": 280
+        }
+      ]
+    },
+    "strings": {
+      "ops": [
+        {
+          "op": "add",
+          "entry": {
+            "key": "det_scope_fixture_alpha_yes",
+            "value": "* scope A synthetic"
+          }
+        }
+      ]
+    },
+    "code": {
+      "added": [
+        "gml_Script_scope_a"
+      ]
+    },
+    "fonts": {
+      "added": [
+        "font_scope_a"
+      ]
+    }
+  },
+  "structured_b": {
+    "schema": "deterline.o7-diff/v1",
+    "patch_id": "det_incomparable_fixture",
+    "sample_scope": {
+      "kind": "synthetic-sample",
+      "scope": "fixture_scope_b",
+      "note": "B：采了不同房间，与 A 不可并排比较（纯合成）"
+    },
+    "rooms": {
+      "changed": {
+        "room_ruins2": {
+          "note": "scope B synthetic"
+        }
+      }
+    },
+    "instances": {
+      "added": [
+        {
+          "room": "room_ruins2",
+          "id": "inst_scope_b",
+          "object": "obj_npc_marker",
+          "x": 160,
+          "y": 150
+        }
+      ]
+    },
+    "strings": {
+      "ops": [
+        {
+          "op": "add",
+          "entry": {
+            "key": "det_scope_fixture_beta_no",
+            "value": "* scope B synthetic"
+          }
+        }
+      ]
+    },
+    "code": {
+      "added": [
+        "gml_Script_scope_b"
+      ]
+    },
+    "fonts": {
+      "added": [
+        "font_scope_b"
+      ]
+    }
+  }
+}

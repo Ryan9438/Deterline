@@ -107,7 +107,7 @@ python run.py --action quest-init
 ### 全部命令（自动生成 · 与 SKILL.md/COMMANDS.md 逐字节一致）
 
 <!-- BEGIN generated:commands (SSOT: scripts/commands.json · python3 tools/gen_docs.py 生成，勿手改) -->
-> 全量 102 个命令 · 版本 2.6.0-rc6 · 由 `scripts/commands.json` 生成（改命令表 → 改 json → `python3 tools/gen_docs.py`）
+> 全量 103 个命令 · 版本 2.6.0-rc6 · 由 `scripts/commands.json` 生成（改命令表 → 改 json → `python3 tools/gen_docs.py`）
 > 验证级别（验收总原则，见 AUDIT_2026-11-07/01-ROADMAP §六）：**static** = 反编译/代码审查 · **sandbox** = 沙箱副本注入实测 · **in-game** = 游戏内启动实测
 
 ### 📁 存档编辑 — --file ini / --file file0，零依赖立即可用
@@ -379,14 +379,27 @@ python run.py --action quest-init
 | 命令 | 功能 | 验证 |
 |---|---|---|
 | `workbench --value storyline.yaml` | 本地作者工作台（17 号 D02）：仅绑定 127.0.0.1 的浏览器工作台——离线演示/打开定义 YAML/工程根层文件，同源校验、表单编辑、资源选择、离线导出与写回；--value 可选定义 YAML 或工程目录，缺省离线演示；--port 指定端口；Ctrl+C 关闭；不调用 UTMT/不启动游戏 | static |
+| `visual --value request.json --json` | 可视推演（17 号 D03）：纯 JSON 只读视图六种 kind——route（房间图/任务图/图差异）、room（尺寸/视口/触发框/风险/示意或内联 PNG 背景）、session（状态机轨迹/首次分叉）、text（折页/控制序列/字形/选择框）、diff（O7 五类资源+expected 对比+A/B 并排+links）、receipt（build/apply/undo 阶段链+指纹连续性+脱敏备份点），以及 bundle 多视图汇总；--value 可接请求 JSON 或 v2 定义 YAML（默认 route），--value2 可做定义对比或补 defn_text_b；不调用 UTMT、不启动游戏、不读写游戏/存档路径，导出路径字段一律 basename | static |
 
 > ⚠️ `workbench`: --value 缺省 = 离线演示（纯合成模型与资源目录；不读写本地文件也不写盘）
 > ⚠️ `workbench`: --value 指向 YAML 文件 = file 模式（只读写该文件）；指向目录 = project 模式（仅根目录一层普通文件名，拒绝 /、\、..、隐藏点开头）
 > ⚠️ `workbench`: --port 指定监听端口（缺省 8765；仅绑定本机回环 127.0.0.1/localhost；0 自动分配）；终端 Ctrl+C 关闭
 > ⚠️ `workbench`: 写回复用事务层备份/journal；构建与应用仍在前台用 storyline-plan/build/apply CLI
 > ⚠️ `workbench`: 写回：已存在文件必须携带打开时 sha256 的 expected_sha256（缺失/null → 409 expected_sha256_required；不匹配 → 409 conflict + server_text）；工程新建文件需 create_new:true；写回先做同源校验（非法 YAML/合同 400，v1 只读 403），再经事务层备份/journal
-> ⚠️ `workbench`: HTTP 仅接受本机回环 Host/Origin（否则 403 JSON）；所有 JSON 错误体含 ok:false/error/code；PUT/DELETE/OPTIONS/PATCH/HEAD/TRACE/CONNECT 及任意未知方法先校验 Host/Origin，再返回 405 JSON（HEAD 无 body）
+> ⚠️ `workbench`: HTTP 仅接受本机回环 Host/Origin 且端口必须与绑定端口一致（缺端口仅按协议默认端口：Host/HTTP 80、Origin http 80 / https 443 允许；否则 403 JSON）；所有 JSON 错误体含 ok:false/error/code；PUT/DELETE/OPTIONS/PATCH/HEAD/TRACE/CONNECT 及任意未知方法先校验 Host/Origin，再返回 405 JSON（HEAD 无 body）；JSON 解析拒绝 NaN/Infinity 等非有限常量，响应 allow_nan=false
 > ⚠️ `workbench`: 浏览器 UI 仅写回已有工程文件；新建文件需 API create_new:true（暂无 UI 新建入口）
+> ⚠️ `visual`: 请求 schema deterline.visual-request/v1；输出 schema deterline.visual/v1；bundle 输出 deterline.visual-bundle/v1；顶层键按 kind 严格白名单（未知键/拼写错误拒绝；已知可选字段显式 null 视为省略，必填 null 拒绝；diff 不接受 options；session.options 仅 {} 或省略）
+> ⚠️ `visual`: 只读纯 JSON 视图：不调用 UTMT、不启动游戏、不读写真实游戏文件/存档路径；所有路径字段仅保留 basename，回执全部字符串叶递归脱敏（未知 schema 固定 <unknown-schema>、非法 flag_id 固定 <invalid>，不泄露绝对路径/用户名；目录路径/相对路径段/非 ASCII 路径段统一 <path>，同时保留 N/A、read/write、sandbox/apply、storyline-apply/v1 等合法非路径斜杠词）
+> ⚠️ `visual`: 六种视图 kind：route/room/session/text/diff/receipt；另允许 bundle（内含 requests ≤16 个且输出预算 8MB，逐子视图字节累加超限拒绝；顶层 model 可作缺省，子请求 model/defn_text 互斥）；请求级规模上限：rooms≤512、npcs≤2000、doors≤2000、states≤256、trace≤1000、单字段/文本总量≤200KB、定义文本≤512KB，超限 fail-closed（bundle 子请求同样）
+> ⚠️ `visual`: route 需 v2 定义文本（v1 拒绝）；支持 options.start_room/goals/closed_doors/chapters\|groups/collapse 与可选 defn_text_b 图差异；task_graph 同时输出 groups/cross_links（跨组转换保留）；chapters/groups 冲突与未知 collapse 组名告警/拒绝；死路 legend ■
+> ⚠️ `visual`: room 尺寸来源优先级 options.room_sizes > plan.rooms[alias] > synthetic_default(320x240)；缺真实尺寸会明确警告 synthetic_default；base_map 仅接受原创示意框或严格 base64+PNG 魔数≤1MB 的内联 PNG（拒绝 SVG/URL/本地路径）；输出内联图去重到 data.base_maps（name≤200 字符、同 sha 异名告警），房间 base_map 引用仅保留 {kind,ref,mime,sha256,size_bytes}（name/data_base64 只在 data.base_maps）；viewport 支持全局 [x,y,w,h] 或 per-alias 映射（别名 x/y/w/h 按值形态识别，混合歧义拒绝）；每房输出 camera_reference；横向视口外对 vertical-scroll 也报 offscreen；风险上限 MAX_ROOM_RISKS=500（截断时 risks_truncated/risks_total + warning，空间扫描避免平方级 DoS）
+> ⚠️ `visual`: session 用 storyline.state.QuestMachine 同源模拟 trace（trigger/reenter/save/load），未知事件/非法字段 fail-closed；trace_b 比较纳入 event/event_type/事件摘要/restored_code/note/matched_transition/status/links，仅事件不同也报 first_divergence（field=event）；错误定位区分 trace/trace_b
+> ⚠️ `visual`: text 按 writer 一格一字符计行宽（默认 zh 23 / en 35），缺字形清单 glyph_chars 时 missing_glyphs:null 并警告；choice 行数 >3 或 \C 后紧跟 / 列为错误；\F/\E/\M 数字参数 0-9；每字段增加 build_wrap（B03 同源自动折行模拟，原 pages 不改写）与 overview.build_wrap_overflow_lines；新增 camera_model / empty_box_signature（D03.18 相机参考与历史空框签名）
+> ⚠️ `visual`: diff 仅接受 deterline.o7-diff/v1、v0 或缺省旧版；旧键名（instances_added/strings_ops/code_changed 等）转换并在 conversion/warnings 列明；旧键与规范字段（任意形态）并存按歧义拒绝；未知新 schema 明确拒绝；expected 缺失时状态=actual_only 并记录 evidence gap（D03.25）；sample_scope 不一致不可并排比较且仍先校验/归一化 B 侧（wrapper {a,b} 按侧抽取；支持 sample_scope_b 顶层键）；未知/非法输入含 NaN/Infinity 拒绝
+> ⚠️ `visual`: receipt 输入 build/apply/undo 回执列表；路径与文本字段递归脱敏且白名单构造；显式 status=missing 保持 missing；嵌套 undo 对象合并后剥离 apply 继承 schema/status/hashes 并重跑别名规范化；next_steps 为只读占位 CLI 建议（<game.ios>/<defn.yaml>/<workspace>），工作台只读解释、实际操作回前台 CLI
+> ⚠️ `visual`: CLI --json 失败也输出 {"schema":"deterline.visual/v1","error":...} 且 stderr 安静、exit 1；人读模式失败 stderr 输出 '✗ visual 拒绝: ...'；输入 JSON 拒绝非有限常量；输入文件支持 UTF-8 BOM 剥离
+> ⚠️ `visual`: 工作台 POST /api/visual 支持请求体 model（工作台 v2 模型）替代 defn_text，同源校验非法/v1 返回 400；model 仅适用于 route/room/session/text 与 bundle 顶层缺省，diff/receipt 携带 model 明确 400；bundle 子请求同样规则且深层 bundle/深模型/超深 JSON 返回 400（非 500）；视觉接口只读无需 X-Deterline-Workbench 头
+> ⚠️ `visual`: 工作台「可视推演」SPA：六视图 SVG/列表、高级原始请求 JSON 载入（#visualRequestJson → #visualRequestApply，支持 samples/visual 请求与 bundle 显示）、view 坐标读数、camera_model/empty_box_signature/build_wrap 展示、截图 SVG+identity 与 bundle/阶段最小记录导出；偏好仅存 deterline.workbench.visual.v1；真实浏览器点击/下载/键盘交互为前台待验卡
 <!-- END generated:commands -->
 
 完整命令列表见 [COMMANDS.md](COMMANDS.md)，Agent Skill 文档见 [SKILL.md](SKILL.md)。

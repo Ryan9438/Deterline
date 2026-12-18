@@ -1,0 +1,29 @@
+{
+  "schema": "deterline.visual-request/v1",
+  "kind": "receipt",
+  "receipts": [
+    {
+      "schema": "deterline.storyline-build/v2",
+      "patch_id": "det_receipt_interrupted_fixture",
+      "tool_version": "0.0.0-fixture",
+      "target": "fixture_game.ios",
+      "product": "fixture_product.ios",
+      "workspace": "fixture_workspace",
+      "defn_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "baseline_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "product_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "ops_evidence": [
+        "synthetic-op-interrupted"
+      ]
+    },
+    {
+      "schema": "deterline.storyline-apply/v1",
+      "patch_id": "det_receipt_interrupted_fixture",
+      "target": "fixture_game.ios",
+      "baseline_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "before_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "status": "error",
+      "error": "合成演示：apply 在写入前校验失败（缺少 after/undo_after 指纹）"
+    }
+  ]
+}

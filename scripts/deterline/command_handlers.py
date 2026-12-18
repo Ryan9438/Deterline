@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 from . import config, file0, inifile, paths, sandbox, state, transactions, utmt
-from .cmds import cjk, code, dialogue, doctor, door, npc, recovery, room, save_cmds, sprite, verify, workbench
+from .cmds import cjk, code, dialogue, doctor, door, npc, recovery, room, save_cmds, sprite, verify, visual, workbench
 from .storyline import commands as storyline
 
 
@@ -102,6 +102,15 @@ def _storyline_pack_any(args, parser, target):
 def _workbench_any(args, parser, target):
     # 17 号 D02：本地作者工作台（仅 127.0.0.1；不调用 UTMT/不启动游戏）
     rc = workbench.cmd_workbench(args.value, port=args.port)
+    if rc:
+        sys.exit(rc)
+
+
+def _visual_any(args, parser, target):
+    # 17 号 D03：可视推演（纯 JSON，只读；不调用 UTMT/不启动游戏）
+    rc = visual.cmd_visual(
+        args.value, value2=getattr(args, "value2", None),
+        json_out=bool(getattr(args, "json", False)))
     if rc:
         sys.exit(rc)
 
@@ -992,6 +1001,7 @@ COMMANDS = {
     "storyline-pack": {"any": _storyline_pack_any},
     "storyline-start": {"any": _storyline_start_any},
     "workbench": {"any": _workbench_any},
+    "visual": {"any": _visual_any},
 }
 
 # Query commands keep reading the source by default; --sandbox/--workspace select a copy.

@@ -1,0 +1,10 @@
+{
+  "schema": "deterline.visual-request/v1",
+  "kind": "text",
+  "defn_text": "# 17 号 D03 合成样例：控制序列与选择框错误演示（纯虚构，不对应真实游戏数据）\nschema: deterline.storyline/v2\npatch_id: det_visual_text_error\ncjk: false\nrooms:\n  hub: room_sample_hub\nnpcs:\n  guide:\n    room: hub\n    object: obj_npc_marker\n    x: 160\n    y: 120\n    range: 60\n    prompt: \"* Line one.& Line two& Line three&         Yes         No      \\C /%%\"\n    yes_text: \"* Yes branch./%%\"\n    no_text: \"* No branch./%%\"\n    once: true\norder:\n  - npc:guide\nstates:\n  persistence: session\n  initial: idle\n  idle:\n  greeted:\n    enter:\n      npc: guide\n      answer: yes\n    require: idle\n",
+  "options": {
+    "language": "en",
+    "font": "pixel_ascii",
+    "line_width": 23
+  }
+}
