@@ -4,6 +4,7 @@
 
 **性质：17 号开发线成果汇总（版本号留待下一次版本递补归并，不改现有版本链）。**
 
+- **真实浏览器 E2E 复验与 favicon 修复（2026-12-19 后续批次）**：用真实 Chrome（Google Chrome 159.0.8154.107，Playwright 1.60 驱动，headless；另有 ZCode IAB 可见窗口抽样）对工作台 `tab-visual` 与 `tab-authoring` 做自动化 E2E——`tab-visual` 281 项检查、`tab-authoring` 342 项检查全部通过（六视图/原始请求 JSON/文件与 PNG 底图上传/错误态/导出下载/剪贴板/偏好恢复/键盘定位/375–1280 响应式/31 节点首屏 177.0 ms 渲染 1.2 ms；16 成功样例经文件输入逐一与 API 响应比对、5 失败样例客户端/HTTP 400、2MB 上限）；修复页面加载 `/favicon.ico` 404 控制台资源报错（`workbench_assets/index.html` 内联 data URI SVG 图标）并在 `tests/test_workbench.py` 补断言；全套 1257 测试、`release_check` 全量通过；`defn.yaml` 与真实 `game.ios` 未写。证据见外层 `AUDIT_2026-11-07/24-工作台真实浏览器E2E复验-2026-12-19.md`；人工/辅助技术浏览器、真实游戏内与跨平台仍为待验。
 - **B04 live 存档槽统一**：`--file file0` 家族（get/set/list/find/undo/list-backups/reset-all/reset-flags/quest-*、ini→槽同步、experiment 快照/恢复、doctor）按 `file0/file9` 中 mtime 最新者解析（并列 file0 优先；2026-11-28 实机存档点写 file9）；备份/恢复跟随 live 槽真实文件名，非 live 槽归档仅索引并给出安全 note。
 - **R-42 双席复核 findings 清偿**：backup-prune 非 live 槽归档不再泄漏 `slot:*` 伪 key / `backup None`（JSON `key=null` + `slot`/`backup_ts`、manifest `undo_key=null`）；experiment-restore 无槽位 fail-closed；backup-index 无槽 note 修正；run.py POSIX `execv` 信号直达；`--json`/帮助/文档措辞统一到 live 槽口径；help goldens 重录。
 - **D02 本地作者工作台**：`workbench`（仅绑定 127.0.0.1；demo/file/project 模式，静态资源白名单 + 事务层写回 + 导出 YAML/CLI 文本）——102 action；当批次 802 测试（follow-up 后 830 测试）。

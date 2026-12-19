@@ -872,6 +872,8 @@ class TestHttpDemoBoundary(_ServerMixin, unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("text/html", headers.get("Content-Type", ""))
         self.assertIn("Deterline", raw.decode("utf-8"))
+        self.assertIn('rel="icon"', raw.decode("utf-8"))
+        self.assertIn("data:image/svg+xml,", raw.decode("utf-8"))
         for name in ("index.html", "style.css", "model.js", "app.js"):
             status, headers, _payload, raw = _http(self.port, "/static/" + name)
             self.assertEqual(status, 200, name)

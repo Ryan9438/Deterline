@@ -3,13 +3,13 @@
   "name": "Deterline 17 号本地候选（D04 创作流转收口）",
   "version": "2.6.0-rc6",
   "base_commit": "21ef1b1334458f7c1de67e7ae4eaaec162904439",
-  "candidate_note": "最终候选提交为包含本 manifest 的提交；完整内外层 SHA 与演练回执见外层 AUDIT_2026-11-07/23-F04最终候选包与交接单-2026-12-19.md 与 CANDIDATE.md §0。",
+  "candidate_note": "最终候选提交为包含本 manifest 的提交；历史冻结 a825c5a 与演练回执见外层 AUDIT_2026-11-07/23-F04最终候选包与交接单-2026-12-19.md；2026-12-19 真实浏览器复验修订的提交 SHA/候选归档见外层 AUDIT_2026-11-07/24-工作台真实浏览器E2E复验-2026-12-19.md 与 CANDIDATE.md §0。",
   "baseline": {
     "game_ios_md5": "fc049850856dea4ef1427bbf5653fc47",
     "game_ios_sha256": "91a8acf1f40bd7c45d0bdb978de55187e7fb2cd76a1e2cda41c078dd44d3565e",
     "source": "用户自备干净基线副本；本仓库不携带 game.ios/file0/undertale.ini（.gitignore 排除）"
   },
-  "scope_note": "真实浏览器交互、真实游戏内运行/存读档/CJK 渲染与 Windows/Linux 游戏侧未验；本地模型/CLI/HTTP/静态 UI 与 /tmp UTMT 沙箱证据不等于实机结论；完整待验卡见 CANDIDATE.md §9/§10。",
+  "scope_note": "真实浏览器自动化 E2E（Chrome 159 + Playwright，visual 281 / authoring 342 检查）已于 2026-12-19 复验；人工前台/辅助技术、真实游戏内运行/存读档/CJK 渲染与 Windows/Linux 游戏侧未验；本地模型/CLI/HTTP/静态 UI 与 /tmp UTMT 沙箱证据不等于实机结论；完整待验卡见 CANDIDATE.md §9/§10。",
   "action_count": 104,
   "authoring": {
     "schema": "deterline.author-request/v1",
@@ -29,7 +29,7 @@
   "support_matrix": {
     "deliveries": 24,
     "total_packages": 960,
-    "verified_claim": "本地自动化/沙箱证据齐全；真实浏览器/真实游戏内/跨平台游戏侧待验",
+    "verified_claim": "本地自动化/真实浏览器自动化 E2E/沙箱证据齐全；人工浏览器/真实游戏内/跨平台游戏侧待验",
     "matrix_location": "CANDIDATE.md §2（24 交付）与 §4（F04.01–F04.40）；细账见外层 19-17号任务账本.md"
   },
   "review": {
@@ -41,53 +41,53 @@
   "required_files": [
     {
       "path": "CANDIDATE.md",
-      "sha256": "ea354fd5f1c680b32d08ea58b7b2b51c675409bdd1dabb4dcc4c2c871120b9e2",
-      "bytes": 33726
+      "sha256": "922d36c379e442916f2778318382ecfc1b4b9dbc85775d06659cbca8aa5f28c1",
+      "bytes": 35344
     },
     {
       "path": "samples/final/README.md",
-      "sha256": "485d50297c33ca6e87cdb3c1e0ee47ed6d8d9da5d14626da36729843ae43422f",
-      "bytes": 11319
+      "sha256": "435482cf7dea3b94ab0cc0eb38dc3fc48aa1589cc2f3715f68543ae57210f8de",
+      "bytes": 11674
     },
     {
       "path": "tests/test_final_candidate.py",
-      "sha256": "7240de6fcd060f3f8930fc13f25908a31ef7e3c3e25905127791836fe002c6f1",
-      "bytes": 9026
+      "sha256": "e3c7da6724a4e2a15c88b3e677a7a23a6738ade74e003aa8a153f9bf46351848",
+      "bytes": 9439
     },
     {
       "path": "scripts/commands.json",
-      "sha256": "e6df5d93970a6863ae81d810a77b2c8faee0c6c8d07c376772fe8a02789f76d0",
-      "bytes": 59691
+      "sha256": "d578d3b9f7dce3812d700b5e76018d4d410caf53ed24bee52b1e2085e410ced0",
+      "bytes": 59921
     },
     {
       "path": "samples/authoring/README.md",
-      "sha256": "f9a6ead43146dbf969aa27c2efce6e0a5e64366f78b7f2a0ec494bc0360b0673",
-      "bytes": 48493
+      "sha256": "d0f8c23fe879482ade7679b0e709fb9d82a7f8c2e73695d659ca5b6d5a40c258",
+      "bytes": 48982
     },
     {
       "path": "samples/authoring/checklist.md",
-      "sha256": "6b82383ca77cd42cd3a15086e6ef31376a47e1de24ddf79286824334a5593678",
-      "bytes": 34967
+      "sha256": "9f5204d4cc300b1d9b6b373aedfcfa5e84b9ccfe9fbe6d6a49d964d642e6c002",
+      "bytes": 36965
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "a1f28adc5e8343dc821a76132af3167b38fd5e55300a7c706b9189cb0d2ab54f",
-      "bytes": 99619
+      "sha256": "de830d66557c6e61e7129b38e722aa312af9905f3e056b3bbb1c60fbb4e15489",
+      "bytes": 100674
     },
     {
       "path": "README.md",
-      "sha256": "396024bbf939bfbf4d9219d50476f12d938c8f78547adbb447192d1b3ac3e644",
-      "bytes": 57592
+      "sha256": "bb495319c5c4218873812ba106f8fde19e4703fe8084ee7de020f1695a00fc01",
+      "bytes": 57822
     },
     {
       "path": "SKILL.md",
-      "sha256": "db03634f052b4a7288c4a0b2288ab9aa325cd056656587593336cd53cf09ef08",
-      "bytes": 106590
+      "sha256": "3a6db4fc216117b2e32812fff5bd6b472d0bb190444d28b574f7e4f5120fef10",
+      "bytes": 106820
     },
     {
       "path": "COMMANDS.md",
-      "sha256": "6d23017c39983666deceb2129c7f688b3282e095c6eb7d783dafbae67942f864",
-      "bytes": 60395
+      "sha256": "7685eebb3b735942734bac8f24ae2e8f930f89ad19bd8d9318d4dca21558c0c1",
+      "bytes": 60625
     },
     {
       "path": "samples/authoring/requests/project_merge.json",
@@ -132,6 +132,15 @@
     ".v2c/",
     "__pycache__/"
   ],
+  "browser_e2e": {
+    "date": "2026-12-19",
+    "browser": "Google Chrome 159.0.8154.107 (Playwright 1.60, headless) + ZCode IAB sample",
+    "visual_checks": 281,
+    "authoring_checks": 342,
+    "visual_perf_31_nodes": {"roundtrip_ms": 177.0, "dom_render_ms": 1.2},
+    "fix": "index.html data URI favicon removes /favicon.ico 404 console error; test_workbench.py assertion",
+    "record": "外层 AUDIT_2026-11-07/24-工作台真实浏览器E2E复验-2026-12-19.md"
+  },
   "rehearsal": {
     "clean_archive_base_commit": "21ef1b1334458f7c1de67e7ae4eaaec162904439",
     "clean_archive_python": "1253 tests OK (skipped=9)；本候选加入 4 校验测试后预期 1257",

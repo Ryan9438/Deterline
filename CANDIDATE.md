@@ -8,7 +8,7 @@
 |---|---|
 | 候选名称 | Deterline 17 号本地候选（v2.6.0-rc6 版本链 + D04 创作流转收口） |
 | 基线提交（D04） | `21ef1b1334458f7c1de67e7ae4eaaec162904439`（`21ef1b1`，已推 `origin/main`） |
-| 本候选提交 | 包含本文件的提交；确切 SHA 与内外层冻结记录见工作区外层 `AUDIT_2026-11-07/23-F04最终候选包与交接单-2026-12-19.md` |
+| 本候选提交 | 包含本文件的提交；历史冻结记录见外层 `AUDIT_2026-11-07/23-F04最终候选包与交接单-2026-12-19.md`，2026-12-19 真实浏览器复验修订记录见外层 `AUDIT_2026-11-07/24-工作台真实浏览器E2E复验-2026-12-19.md` |
 | 版本链 | `2.6.0-rc6`（不改既有版本号/tag） |
 | 命令面 | **104 action**（`scripts/commands.json` 为 SSOT；`authoring` 为 D04 新增；帮助 golden 同步） |
 | 创作流转 | 3 模块 **50 op**：project 16 / localization 17 / assets 17（`authoring.describe()` 实测） |
@@ -16,9 +16,11 @@
 | 发布自检 | 仓库检出 `python3 tools/release_check.py` 全量通过（clean tree/版本链/gen_docs/goldens/104 action/分发抽检/install --check/全量单测） |
 | 真实基线 | 用户自备 `game.ios` md5 必须为 `fc049850856dea4ef1427bbf5653fc47`；本批仅操作 `/tmp` 副本，真实 Steam/存档/仓库 `game.ios` 未写 |
 | 许可证/可分享范围 | 仓库代码/文档 AGPL-3.0；样例定义/JSON/PNG 为原创合成；游戏数据、存档、vendor 字体不入库（见 §7） |
-| 支持范围声明 | 本地模型/CLI/HTTP/静态 UI/UTMT 沙箱全链已验；**真实浏览器交互、真实游戏内渲染/走位/存读档、Windows/Linux 游戏侧未验**（§6/§9） |
+| 支持范围声明 | 本地模型/CLI/HTTP/静态 UI/真实浏览器自动化 E2E（Chrome 159 + Playwright，visual 281 / authoring 342 检查，2026-12-19）/UTMT 沙箱全链已验；**人工逐项浏览器/辅助技术、真实游戏内渲染/走位/存读档、Windows/Linux 游戏侧未验**（§6/§9） |
 
 候选物清单：`CANDIDATE.md`（本页）、`samples/final/README.md`（可复制验收/重建/演练步骤）、`samples/final/manifest.json`（机器可读身份/计数/关键文件 sha256）、`tests/test_final_candidate.py`（候选清单校验测试）。复建入口：`samples/final/README.md` §1–§3。
+
+> 2026-12-19 复验修订：真实 Chrome 自动化 E2E 覆盖 `tab-visual`（281 检查）与 `tab-authoring`（342 检查）全部通过；修复页面加载时 `/favicon.ico` 404 的控制台资源报错（`index.html` 内联 data URI 图标 + 回归断言）。当前候选以外层 24 记录的提交与候选归档为准；历史冻结 `a825c5a` 保留于外层 23 记录。
 
 ## 1. 入口选择（F04.21 / F04.23 / F04.34）
 
@@ -56,9 +58,9 @@
 | C03 补丁组合 | 部分验证 | `storyline-compose`/`storyline-build --value2` | 所有权七类/冲突表/组合；升级/卸载整组未全做 |
 | C04 工程包 | 部分验证 | `storyline-pack`/D04 `project` 多文件 | 可重建包；锁文件/完整导入工作流未全做 |
 | D01 作者 CLI | 部分验证 | 104 action（`run.py --action ...`） | `test_dispatch_coverage`/goldens；批量/安静模式等未做 |
-| D02 工作台 | 部分验证 | `workbench`（仅 127.0.0.1）+ SPA | HTTP/SPA 静态/Node/回环测试；真实浏览器交互待验 |
-| D03 可视推演 | 部分验证 | `visual` 六视图+bundle、`tab-visual` | 194 tests+Node 20+16+21；真实浏览器待验 |
-| D04 创作流转 | 部分验证 | `authoring` 50 op、`tab-authoring`、`samples/authoring` | 199 Python+Node14（本候选再 +4 校验测试）；真实浏览器待验 |
+| D02 工作台 | 部分验证 | `workbench`（仅 127.0.0.1）+ SPA | HTTP/SPA 静态/Node/回环测试 + 真实 Chrome 自动化 E2E 基础页（2026-12-19，外层 24）；人工/AT 交互待验 |
+| D03 可视推演 | 部分验证 | `visual` 六视图+bundle、`tab-visual` | 194 tests+Node 20+16+21；真实 Chrome E2E 281 检查（六视图/原始请求/导出/键盘/窄屏/31 节点 177ms）；人工/AT 待验 |
+| D04 创作流转 | 部分验证 | `authoring` 50 op、`tab-authoring`、`samples/authoring` | 199 Python+Node14（本候选再 +4 校验测试）；真实 Chrome E2E 342 检查（16 成功/5 失败/导出/剪贴板/偏好/2MB）；人工/AT 待验 |
 | E01 验收台 | 部分验证 | `release_check`、全套 unittest、候选校验 | 本地自动化/证据清单；机器验收矩阵未全做 |
 | E02 本地兼容 | 部分验证 | 版本链/平台矩阵/help goldens | macOS+Python3.14.5 实证；跨版本/Windows/Linux 游戏侧待验 |
 | E03 性能基准 | 部分验证 | `PYTHONPATH=scripts python3 -m deterline.perf` | 纯模型/合成基准 22 tests；真实 UTMT/浏览器/跨硬件待验 |
@@ -134,7 +136,7 @@
 - **总量口径**：总计划 6 册 / 24 交付 / 960 实施包。本账沿用 19 账本方法：按能力簇合并、不逐包签字；本轮未将 960 包全部宣称完成。
 - **基线导入（既有证据）**：A/B/C/F 等约 215 包为 16 号/R-41 既有证据（三房四门真链、O7、事务/journal/undo、CJK、状态投影、三套原创工程骨架等），本账标记 `既有证据`/`部分验证`，**不重复计入新开发**；详见 `19-17号任务账本.md` §一/§二。
 - **17 号本轮实际新增（按能力簇）**：D02 工作台（`a2fcc06`，102 action 当时，838 测试）、D03 可视推演（`0a14a8a`，103 action，D03 194 tests）、E03 性能基准（`38f72c9`，+22 tests）、D04 创作流转（`21ef1b1`，104 action，D04 199 tests + Node14，全套 1253）；以及本轮 F04 本地候选/交接单/清单/校验测试（+4 tests → 1257）。
-- **合并/不重复**：同一 `authoring` 路由/工作台/样例支撑 D04.01–40 多个包时按能力簇合并记录；样例请求/测试数只按各自独立验收计数；D03/E03 与既有证据交叉链接但不重复加包。**未闭包/挂起**：真实浏览器 E2E、真实游戏内运行时/存读档/CJK 渲染、Windows/Linux 游戏侧、E03 真实 UTMT/跨硬件性能、五房扩展/双语切换实机、部分 F04 迁移/安装中断演练等，仍按 §9/§10 明确标记；不把本地模型/模拟当实机。
+- **合并/不重复**：同一 `authoring` 路由/工作台/样例支撑 D04.01–40 多个包时按能力簇合并记录；样例请求/测试数只按各自独立验收计数；D03/E03 与既有证据交叉链接但不重复加包。**未闭包/挂起**：人工/辅助技术浏览器复验（自动化真实 Chrome E2E 已于 2026-12-19 通过，外层 24）、真实游戏内运行时/存读档/CJK 渲染、Windows/Linux 游戏侧、E03 真实 UTMT/跨硬件性能、五房扩展/双语切换实机、部分 F04 迁移/安装中断演练等，仍按 §9/§10 明确标记；不把本地模型/模拟当实机。
 - **功能→提交→验收追溯**：
 
 | 能力簇 | 提交 | 自动化/样例证据 | 主要文档 |
@@ -142,12 +144,13 @@
 | 事务/恢复/差异 O7 | `a612194` 前后/16 号提交链 | `tests/test_transactions_unittest.py`、`test_recovery_*`、`test_storyline_o7_structured.py` | 16 实录、`samples/c1-cjk` |
 | 17 号 B/A 前置 | `65c0a69`、`5d01e4d`、`ef1878a` 等 | `test_storyline*`、`test_storyline_contract.py`、三工程测试 | 16 末段、18 实录 |
 | D02 工作台 | `e0a9b27`→`a2fcc06` | `tests/test_workbench.py`、`workbench_model_test.js` | 20 实录 |
-| D03 可视推演 | `0a14a8a` | 194 tests + Node 20+16、`samples/visual` | 21 实录 |
+| D03 可视推演 | `0a14a8a` | 194 tests + Node 20+16、`samples/visual`、Chrome E2E 281 检查 | 21 实录、外层 24 |
 | E03 性能基准 | `38f72c9` | `tests/test_perf.py` 22、`samples/perf` | 21 实录 |
-| D04 创作流转 | `21ef1b1`（含双席 findings 清偿） | 199 tests + Node 14、`samples/authoring` 16+5 请求 | 22 实录、`samples/authoring/README.md` §8 |
-| F04 本地候选 | 本候选提交 | `tests/test_final_candidate.py` 4、`samples/final/manifest.json`、§3 干净归档实测 | 本页、外层 23 |
+| D04 创作流转 | `21ef1b1`（含双席 findings 清偿） | 199 tests + Node 14、`samples/authoring` 16+5 请求、Chrome E2E 342 检查 | 22 实录、`samples/authoring/README.md` §8、外层 24 |
+| F04 本地候选 | `a825c5a`（历史冻结） | `tests/test_final_candidate.py` 4、`samples/final/manifest.json`、§3 干净归档实测 | 本页、外层 23 |
+| F04 真实浏览器 E2E 复验 | 2026-12-19 复验提交（SHA 见外层 24） | Chrome 159 + Playwright：visual 281 / authoring 342 检查；favicon 404 修复 + `test_workbench` 断言 | 本页 §0/§9、外层 24 |
 
-- **Git↔包对账**：`samples/final/manifest.json` 记录版本/action/op/测试计数/基线 md5/关键文件 sha256；`tests/test_final_candidate.py` 自动核对；外层 23 记录候选提交与基线 `21ef1b1`、外层提交 SHA。
+- **Git↔包对账**：`samples/final/manifest.json` 记录版本/action/op/测试计数/基线 md5/关键文件 sha256 与 browser_e2e 结果；`tests/test_final_candidate.py` 自动核对；外层 23 记录历史冻结 `a825c5a` 与基线 `21ef1b1`，外层 24 记录 2026-12-19 真实浏览器复验修订提交与候选归档。
 
 ## 6. 升级、迁移与回退（F04.11–F04.15 / F04.13 / F04.15）
 
@@ -183,7 +186,7 @@
 
 | # | 未验/问题 | 实测影响 | 重开/关闭条件 |
 |---|---|---|---|
-| 1 | 真实浏览器 `tab-authoring`/`tab-visual` 交互（点击/键盘/文件选择/下载/剪贴板/长结果渲染/真实 HTTP 联调） | 可能有布局/焦点/下载/剪贴板差异或性能问题；当前仅静态 UI+Node+HTTP 环回证据 | 在桌面浏览器按 `samples/authoring/checklist.md` 与 `samples/visual/checklist.md` 逐项执行并留截图/偏差；修后复跑 `test_authoring_ui`/`test_visual_ui` |
+| 1 | 真实浏览器人工/辅助技术复验（视觉对比度、键盘全序、屏幕阅读器；自动化真实 Chrome E2E 已于 2026-12-19 通过：visual 281 + authoring 342 检查） | 自动化已覆盖点击/键盘/文件上传/下载/剪贴板/偏好/错误态/响应式与性能；人工视觉/AT 差异未覆盖 | 真人在桌面浏览器按 `samples/authoring/checklist.md` 与 `samples/visual/checklist.md` 逐项复验并记录；修后复跑 `test_authoring_ui`/`test_visual_ui` 与 Chrome E2E |
 | 2 | 真实游戏内运行：C1/C1v2/F03 工程导入真实游戏、走位/渲染/CJK/存读档；UTMT 沙箱已过 | 沙箱级不等于游戏级；渲染/按键/真实存档未证 | 授权实机窗口按 `15-SOP` + `18` 实录步骤加载候选副本，记录观察与恢复；关闭时给 in-game 证据 |
 | 3 | 清理未引用素材/批量替换/模板影响等 D04 新能力仅纯 JSON 模型，无真实工程文件系统扫描 | 真实工程异形布局/编码/符号链接不在模型内 | 在 `/tmp` 实工程副本跑 `project`/`assets` 请求并与真实工程目录 diff 对账；失败则回退到约定布局或扩适配层 |
 | 4 | 早期 `zhi_x/p` 与 `paper_star`（cjk=true）在干净归档无 vendor 字体时不能 CJK 构建；干净归档 skipped=9 | 缺 vendor 字体/Pillow 的资产相关测试跳过，非代码回归 | 用 `assets/fonts/vendor/`（OFL，md5 校验）与 Pillow/numpy 环境重跑 CJK 腿；记录 vendor md5 |
@@ -191,7 +194,7 @@
 | 6 | `project/build_from_three_inputs` 缺省主语言按字典序、roles/doors 映射按 ID 排序（已文档化）；`rooms`/`states` YAML 文本顺序不承诺逐字节保留输入顺序 | 若调用方依赖原 YAML 排版顺序，需显式列表/显式 `primary_lang` | 需要文本级保序时用显式列表或 `primary_lang`；若后续要求键序无关文本输出，扩展模板/YAML 序列化测试 |
 | 7 | localization `runtime_leak_check` 仍 O(entries×notes) 但上限 100000 比较；project/assets 顶层未知字段忽略；GML 引用扫描为轻量实现 | 超限快速拒绝；未知字段无副作用但可能掩盖拼写；复杂 GML 可能漏引用 | 若需大表高效检查改算法（AC/索引）并保持输出；如需严格字段新增版本化 allowlist；真实 GML 工程按样例对账再扩 |
 
-**失败/跳过/阻塞真实出口**：审计/测试失败用非零 rc/中文错误/错误信封（不得假绿）；`skipped=6`（仓库检出）为既有 opt-in 环境桩；干净归档 `skipped=9` 多 3 项因不入库 vendor 字体/Pillow；实机/浏览器/跨平台保持阻塞待验；任何“失败却写通过”都按缺陷重开。
+**失败/跳过/阻塞真实出口**：审计/测试失败用非零 rc/中文错误/错误信封（不得假绿）；`skipped=6`（仓库检出）为既有 opt-in 环境桩；干净归档 `skipped=9` 多 3 项因不入库 vendor 字体/Pillow；人工/辅助技术浏览器、实机/跨平台保持阻塞待验；任何“失败却写通过”都按缺陷重开。
 
 ## 10. 前台一页卡、审核与下一次试玩最小清单（F04.04 / F04.32 / F04.37 / F04.40）
 
@@ -206,7 +209,7 @@
 
 - **最小前提**：macOS 本机、Python 3.14（`/opt/homebrew/bin/python3`）、`UTMT_CLI=$HOME/UndertaleModTool/UndertaleModCli/bin/Release/net10.0/UndertaleModCli.dll`、dotnet 10；干净 `game.ios` md5 `fc049850856dea4ef1427bbf5653fc47`；只操作 `/tmp` 副本或授权沙箱；真实 Steam 写入须窗口授权并逐次确认。
 - **最小测试输入**：`samples/c1-cjk/defn_ascii.yaml`（v1 ASCII，已实测全链）、`samples/zhi_x/defn_v2_min.yaml`（v2 计划/构建，已实测）、`samples/zhi_x/defn_v2_main.yaml`（三房原始实机样例，见 18 实录）、`samples/projects/paper_star`（F03 工程，cjk=true 需 vendor 字体；实机走位待验）。
-- **桌面浏览器卡**：`python3 run.py --action workbench` → 操作 `tab-visual`（route/room/session/text/diff/receipt/bundle）与 `tab-authoring`（模块/op/预设/请求 JSON/导出/复制/错误态）；记录真实浏览器/窗口大小/结果；对照 `samples/visual/checklist.md` 与 `samples/authoring/checklist.md`。
+- **桌面浏览器卡**：`python3 run.py --action workbench` → 操作 `tab-visual`（route/room/session/text/diff/receipt/bundle）与 `tab-authoring`（模块/op/预设/请求 JSON/导出/复制/错误态）；记录真实浏览器/窗口大小/结果；对照 `samples/visual/checklist.md` 与 `samples/authoring/checklist.md`。自动化真实 Chrome E2E 已于 2026-12-19 通过（外层 24）；本卡保留给人工视觉/辅助技术复验。
 - **实机卡**：按 18 实录/15-SOP：真实备份并核对哈希 → 替换为运行目录已应用副本 → `steam://run/391540` → 走位/ASCII 文本/Yes·No/once/重进/存读档；随后恢复备份并核对 md5；候选级实机待验项见 §9。
 - **复位**：`samples/c1-cjk/undo.sh <运行目录>`（副本回基线）；真实数据按窗口恢复备份；清理 `/tmp` 运行目录；工作台 `Ctrl+C` 关闭。
 
@@ -216,7 +219,7 @@
 2. 用 `samples/c1-cjk/prepare.sh --defn samples/c1-cjk/defn_ascii.yaml --out /tmp/<new>`（或 `zhi_x/defn_v2_min.yaml` 的 CLI plan/build/apply）生成已应用副本，确认回执指纹与基线。
 3. 按授权窗口 SOP 将副本应用到真实安装前先备份并哈希核对；启动游戏验证 C1 ASCII 触发/选择/once/重进/存读档，随后恢复备份并核对 md5。
 4. 可选三房样例（`samples/zhi_x/defn_v2_main.yaml` + 18 实录已验证路线）复走接受/拒绝/回访/存读档；记录任何偏差。
-5. 打开工作台在真实浏览器复核 `tab-visual` 与 `tab-authoring` 各 3 个代表请求，记录下载/剪贴板/键盘/错误态。
+5. （自动化已覆盖，可选人工复验）打开工作台在真实浏览器复核 `tab-visual` 与 `tab-authoring` 各 3 个代表请求，记录下载/剪贴板/键盘/错误态；自动化结果见外层 24。
 6. 收尾：`undo.sh`/`storyline-undo` 回基线、`recovery-scan findings:0`、清理 `/tmp`、记录窗口证据（图/帧/文字）并回填 19 账本/待验卡。
 
 ## 11. 旧路线图到本轮能力的索引与复现索引（F04.22 / F04.30）

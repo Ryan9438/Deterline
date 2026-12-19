@@ -954,7 +954,8 @@ class AuthoringSamplesTest(unittest.TestCase):
                 "--json", "invalid_schema.json", "invalid_op.json",
                 "invalid_module.json", "invalid_nan.json",
                 "unsafe_project_path.json", "D04.39", "恢复", "清理",
-                "真实浏览器交互为前台待验卡", "tempfile", "不碰真实存档",
+                "真实 Chrome", "人工/辅助技术前台复验仍为待验卡",
+                "tempfile", "不碰真实存档",
                 "game.ios", "Steam", "UTMT", "原创"):
             self.assertIn(token, checklist,
                           f"checklist.md 应包含可执行复验字段 {token!r}")

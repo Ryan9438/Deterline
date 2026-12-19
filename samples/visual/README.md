@@ -225,7 +225,7 @@ python3 run.py --action visual --value samples/projects/paper_star/defn.yaml --v
 ## 7. D03.34 实测记录（纯函数 / 布局耗时，非浏览器 DOM/绘制）
 
 - 测量日期：2026-12-18（UTC+8）；本机 macOS 26.6.2（Darwin arm64，Apple Silicon）；Node `v24.21.0`；Python `3.14.5`（`/opt/homebrew/bin/python3`，`macOS-26.6.2-arm64-arm-64bit-Mach-O`）。
-- **边界声明**：下表仅为纯函数/布局算法耗时（`workbench_assets/model.js` 的 `visualGraphLayout` 与 `visual.py` 的 `build_view` 进程内调用），**不代表浏览器 DOM/SVG 绘制耗时或真实 UI 响应时间**。真实浏览器首屏、tab 切换、折叠、拖动、缩放与 30+ 节点响应仍按 `checklist.md` 在前台浏览器待验；本次未运行浏览器 E2E，未启动游戏/UTMT，未读写真实 Steam/存档/game.ios。
+- **边界声明**：下表仅为纯函数/布局算法耗时（`workbench_assets/model.js` 的 `visualGraphLayout` 与 `visual.py` 的 `build_view` 进程内调用），**不代表浏览器 DOM/SVG 绘制耗时或真实 UI 响应时间**。2026-12-19 已用真实 Chrome（Playwright 驱动，headless）完成自动化 E2E（281 项检查通过；合成 31 节点 route 首屏往返 177.0 ms、DOM 渲染 1.2 ms，见外层 `AUDIT_2026-11-07/24-工作台真实浏览器E2E复验-2026-12-19.md`）并修复 favicon 404；人工/辅助技术前台复验仍按 `checklist.md` 为待验卡；未启动游戏/UTMT，未读写真实 Steam/存档/game.ios。
 - 可复跑命令（只读；Node 需可用，Python 加 `PYTHONDONTWRITEBYTECODE=1` 避免写 `__pycache__`）：
 
 ```bash
@@ -291,4 +291,4 @@ PY
 | `paper_star_room.json` | `793faf2824605f07dc561d1fb3e37805b52d70718b5bdeb06ac5a7bd1c61a58b` | `4032b60f1c8c1d053c996d369f8157187522fbbf9aadbe3a8f54f11e0e551848` | `d3d735b73a18653585820089bfd135a1035f40c56277ceae807d4e91b9eea9fb` | 50 | 0.267 | 0.269 | 0.284 | 0.364 |
 | `paper_star_text.json` | `978ee7c66671775c88e80fe3fa728648dbdd6604378712f38c064a8979ae0fd9` | `25901150fbaaed6a6193df3d7fa1a742edf6c02ae66ba1693cba4a9f59971c45` | `1a24433cdd311fff5cd4210e9a3b8598a374a7ed04966cfae357bdef4e22078c` | 50 | 0.447 | 0.456 | 0.502 | 0.522 |
 
-说明：`output_canonical_sha256` 是当前实现对样例请求的完整输出指纹（字段/排序全确定性），可复跑核对；若后端字段调整，该指纹会变化，以当时实现与 `tests/test_visual_samples.py` 为准。以上耗时仅为本机单次纯函数调用中位数，不代表真实浏览器中 JSON 解析、DOM 构造、SVG 绘制与布局耗时的总量；真实 UI 响应仍待前台浏览器实测（见 checklist §9/签收表）。
+说明：`output_canonical_sha256` 是当前实现对样例请求的完整输出指纹（字段/排序全确定性），可复跑核对；若后端字段调整，该指纹会变化，以当时实现与 `tests/test_visual_samples.py` 为准。以上耗时仅为本机单次纯函数调用中位数，不代表真实浏览器中 JSON 解析、DOM 构造、SVG 绘制与布局耗时的总量；2026-12-19 真实 Chrome 自动化 E2E 的 DOM 渲染读数（31 节点 1.2 ms）见外层 24；人工/AT 前台复验仍为待验卡（见 checklist §9/签收表）。

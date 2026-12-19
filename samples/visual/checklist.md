@@ -1,6 +1,6 @@
-# D03.40 可视推演前台交互复验清单（待验卡）
+# D03.40 可视推演交互复验清单（真实 Chrome 自动化 E2E 已跑；人工/AT 待验卡）
 
-> **证据边界（如实声明）**：本清单是**前台待验卡**，用于在真实浏览器/人工检查中复验工作台 visual 交互。自动化证据目前只覆盖 JSON 数据形状、CLI 静态输出、HTTP 接口/静态资源/安全边界与纯函数模型（`tests/test_visual.py`、`tests/test_visual_samples.py`、`tests/test_visual_http.py`、`tests/test_visual_ui.py`、`tests/workbench_visual_model_test.js`）；**尚未在真实浏览器里逐项点击验证，也没有自动化浏览器 E2E**。下列“预期”来自后端输出与样例夹具，实际 DOM 文案/布局以最终前端为准，勾选前请逐条观察并记录偏差。
+> **证据边界（如实声明）**：本清单用于真实浏览器/人工复验工作台 visual 交互。2026-12-19 已用真实 Chrome（Google Chrome 159.0.8154.107，Playwright 1.60 驱动，headless；另有 ZCode IAB 可见窗口抽样）完成自动化 E2E：**281 项检查全部通过**（六视图、原始请求 JSON、文件/PNG 底图上传、错误态、导出下载、剪贴板、偏好恢复、键盘定位、375/640/768/1280 响应式、31 节点性能），详见外层 `AUDIT_2026-11-07/24-工作台真实浏览器E2E复验-2026-12-19.md`；同时修复页面加载 `/favicon.ico` 404 控制台报错。下列清单保留为**人工/辅助技术复验卡**：自动化勾选不等同人工视觉对比度/屏幕阅读器/真实游戏实机验收。原有自动化证据还包括 JSON 数据形状、CLI 静态输出、HTTP 接口/静态资源/安全边界与纯函数模型测试（`tests/test_visual.py`、`tests/test_visual_samples.py`、`tests/test_visual_http.py`、`tests/test_visual_ui.py`、`tests/workbench_visual_model_test.js`）。下列“预期”来自后端输出与样例夹具，实际 DOM 文案/布局以最终前端为准，人工复验时逐条观察并记录偏差。
 >
 > **两条输入路径（先区分再操作）**：
 > 1. **常规 UI 步骤**：工作台 visual 面板按当前载入的模型（demo 或 `--value samples/projects/paper_star` 等）由控件构造请求，点击 `#visualRefresh`「刷新当前视图」；适合 paper_star 模型的 route / room / text / session、diff 手工粘贴 `structured` 等字段、receipt 文件选择。
@@ -144,20 +144,20 @@
   node tests/workbench_visual_model_test.js
   ```
 - [ ] 确认上述测试实际结果与报告一致；如浏览器交互中发现与 README 预期数值/字段不符，记录到备注并回馈后端/前端（不修改真实数据）。
-- [ ] 声明：本清单是前台待验卡；**自动化证据仅覆盖 JSON/HTTP/静态/纯函数测试，未在真实浏览器点击验证，未自动化浏览器 E2E**；以下签收需由执行者如实填写。
+- [ ] 声明：本清单保留人工/辅助技术待验；**自动化证据覆盖 JSON/HTTP/静态/纯函数 + 2026-12-19 真实 Chrome E2E（281 项检查）**；以下签收由执行者在人工复验后如实填写（自动化结果已填入）。
 
 | 项目 | 记录 |
 | --- | --- |
-| 执行日期 / 执行人 | |
-| 浏览器 / 版本 / OS | |
-| 启动模式（demo/project）与 URL | |
-| 原始请求 JSON 控件（`#visualRequestJson`/`#visualRequestApply`）结果与偏差 | |
-| route / task_graph 分组折叠与 glyph `■` 结果与偏差 | |
-| room / view 坐标 / 相机参考结果与偏差 | |
-| session 结果与偏差 | |
-| text / build_wrap / camera_model / empty_box_signature 结果与偏差 | |
-| diff / sample_scope_b 结果与偏差 | |
-| receipt 结果与偏差 | |
-| bundle（原始请求 + 导出）/ 偏好 / 键盘 / 窄屏结果 | |
-| 30+ 节点性能读数（耗时/节点数/环境；对照 README D03.34 实测记录） | |
-| 结论（通过/有条件通过/未通过） | |
+| 执行日期 / 执行人 | 2026-12-19 / ZCode 主代理（自动化 Chrome E2E；非人工） |
+| 浏览器 / 版本 / OS | Google Chrome 159.0.8154.107（Playwright 1.60 headless）+ ZCode IAB 抽样；macOS 26.6.2 (Darwin arm64) |
+| 启动模式（demo/project）与 URL | project，`--value samples/projects/paper_star`，`http://127.0.0.1:8765/` |
+| 原始请求 JSON 控件（`#visualRequestJson`/`#visualRequestApply`）结果与偏差 | 17 个样例/夹具原始请求逐一原样发送并渲染；非法 JSON/数组/未知 kind/未知顶层/嵌套 bundle fail-closed；无偏差 |
+| route / task_graph 分组折叠与 glyph `■` 结果与偏差 | 3 房/4 门、6 状态/5 转换、`▶ ★ ■ ○ ↔ ⊘ ▣` 与 groups/cross_links、折叠跨组边均通过；无偏差 |
+| room / view 坐标 / 相机参考结果与偏差 | 3 房、SVG、指针/实体坐标读数、内联 PNG 底图上传/清除、camera_model 通过；无偏差 |
+| session 结果与偏差 | 7 步/终态、添加 trigger/reenter/save/load、trace_b 对比、清空均通过；无偏差 |
+| text / build_wrap / camera_model / empty_box_signature 结果与偏差 | 语言/字体/行宽/字形清单重建请求、camera_model/empty_box_signature 渲染通过；无偏差 |
+| diff / sample_scope_b 结果与偏差 | conflict/candidates/incomparable/legacy 计数与 glyph/警告、sample_scope_b 一致/不一致行为通过；无偏差 |
+| receipt 结果与偏差 | 2 回执派生 3 阶段、continuity 4/4、备份 basename、中断 next_steps、阶段筛选、导出通过；无偏差 |
+| bundle（原始请求 + 导出）/ 偏好 / 键盘 / 窄屏结果 | bundle 样例与导出（schema/views/commands/limitations）、localStorage 仅 visual 键、节点点击/Enter 定位、tab 方向键、375/640/768/1280 无横向溢出通过；无偏差 |
+| 30+ 节点性能读数（耗时/节点数/环境；对照 README D03.34 实测记录） | 合成 31 节点 route：首屏往返 177.0 ms（含填表与等待），DOM 渲染 1.2 ms（Chrome 159 headless，1280×900 本机）；对照纯函数中位 0.243 ms，非同一测量层 |
+| 结论（通过/有条件通过/未通过） | 自动化真实浏览器：通过（281/281）；人工/辅助技术复验：保留待验 |

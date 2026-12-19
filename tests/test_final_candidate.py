@@ -160,7 +160,13 @@ class FinalCandidateTest(unittest.TestCase):
         self.assertEqual(m["support_matrix"]["total_packages"], 960)
         self.assertEqual(
             m["support_matrix"]["verified_claim"],
-            "本地自动化/沙箱证据齐全；真实浏览器/真实游戏内/跨平台游戏侧待验")
+            "本地自动化/真实浏览器自动化 E2E/沙箱证据齐全；人工浏览器/真实游戏内/跨平台游戏侧待验")
+        self.assertEqual(m["browser_e2e"]["visual_checks"], 281)
+        self.assertEqual(m["browser_e2e"]["authoring_checks"], 342)
+        self.assertEqual(m["browser_e2e"]["visual_perf_31_nodes"],
+                         {"roundtrip_ms": 177.0, "dom_render_ms": 1.2})
+        self.assertIn("24-工作台真实浏览器E2E复验",
+                      m["browser_e2e"]["record"])
         # 文档/清单不得含本机用户名或绝对路径；私有数据不入可分享清单
         for label, text in (("CANDIDATE.md", self.candidate),
                             ("samples/final/README.md", self.final_readme),

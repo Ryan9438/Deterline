@@ -268,7 +268,7 @@ curl -sS -X POST http://127.0.0.1:8765/api/authoring \
 ```
 
 - `POST /api/authoring` 调用 `authoring.handle_request`：成功 200 返回 `{"ok":true, ...op 结果...}`；失败 400 返回 `{"ok":false,"error":"中文...","code":"..."}`；GET 404、非 POST 405；Host/Origin 校验沿用工作台规则；请求体上限 2MB（服务端 `MAX_BODY` 与前端解析校验一致）；接口不物化 model、不读写本地文件、不写回工程。
-- `tab-authoring`/`panel-authoring` 已集成到工作台 SPA：`#authoringModule`/`#authoringOp` 联动（完整 50 op 兜底 + `/api/meta` 元数据）、`#authoringRequestJson` 原始请求 JSON 编辑、`#authoringRequestFile` 文件载入、`#authoringPresets` 预设、`#authoringRequestApply`/`#authoringRequestClear`、`#authoringRequestParseError`、`#authoringResultJson`/`#authoringResultSummary`/`#authoringResultExport`/`#authoringResultCopy`/`#authoringResultMeta`/`#authoringStatus`；偏好只持久化 `deterline.workbench.authoring.v1` 的 module/op。**真实浏览器交互为前台待验卡**；本批只做核心路由、CLI、HTTP 进程内冒烟与 UI 静态/Node 纯函数测试，未执行任何浏览器操作。
+- `tab-authoring`/`panel-authoring` 已集成到工作台 SPA：`#authoringModule`/`#authoringOp` 联动（完整 50 op 兜底 + `/api/meta` 元数据）、`#authoringRequestJson` 原始请求 JSON 编辑、`#authoringRequestFile` 文件载入、`#authoringPresets` 预设、`#authoringRequestApply`/`#authoringRequestClear`、`#authoringRequestParseError`、`#authoringResultJson`/`#authoringResultSummary`/`#authoringResultExport`/`#authoringResultCopy`/`#authoringResultMeta`/`#authoringStatus`；偏好只持久化 `deterline.workbench.authoring.v1` 的 module/op。真实 Chrome 自动化 E2E 已于 2026-12-19 复验（342 项检查通过，见外层 `AUDIT_2026-11-07/24-工作台真实浏览器E2E复验-2026-12-19.md`）；**人工/辅助技术前台复验仍为待验卡**；D04 初次交付批只做核心路由、CLI、HTTP 进程内冒烟与 UI 静态/Node 纯函数测试。
 - 注意：`/api/authoring` 属于**只读端点**，不要把前方 D02 写事务头/写盘接口与它混用；所有 authoring 操作返回派生 JSON，不落盘。
 
 ## 6. 只读/无写盘/无网络/无真实路径边界
@@ -285,11 +285,11 @@ curl -sS -X POST http://127.0.0.1:8765/api/authoring \
 
 - **B03（CJK/折行）**：`localization/layout_check` 与 `project_three_inputs` 的文本检查沿用 B03 的折行/字形口径——`suggestion`/`wrap` 标注 `mode:"b03-wrap"` 并与 `storyline.commands._wrap_text_for_box` / `cjk_wrap_text` 同源，仅作静态模拟建议；样例保留原始 `raw` 不替换，不做实机渲染；`localization_layout_marker.json` 的 30 个“灯”长行与折行建议即此口径。未修改 B03 现有文件/测试。
 - **D03（可视推演）**：本包沿用 D03 的收口形态（`samples/<批次>/README.md + checklist.md + requests/ + fixtures/invalid + tests/test_*_samples.py`，版本化 schema、严格失败关闭、无路径泄漏、确定性数值写进 README/测试）。D04 authoring 结果（如 `project_merge.json` 的 `merged_defn_text`、三输入生成的 `project_files`、本地化文本表）可再作为 D03 visual 的纯 JSON 定义/文本输入做只读视图，但两套路由彼此独立（`authoring` 不调用 `visual`，`visual` 不写 authoring）；D03 样例不被本包修改。
-- **D02（本地作者工作台）**：工作台提供本机 127.0.0.1 服务与 `/api/meta`、`/api/authoring` 只读端点及 `tab-authoring` 挂载位；沿用 D02 的安全边界（仅回环、Host/Origin 校验、demo 禁写、参数化错误体），但不复用/不修改 D02 写事务层（authoring 端点不写回、不要求写回头）。`samples/authoring/checklist.md` 的 UI 步骤按工作台页面组织；真实浏览器操作仍为前台待验卡。
+- **D02（本地作者工作台）**：工作台提供本机 127.0.0.1 服务与 `/api/meta`、`/api/authoring` 只读端点及 `tab-authoring` 挂载位；沿用 D02 的安全边界（仅回环、Host/Origin 校验、demo 禁写、参数化错误体），但不复用/不修改 D02 写事务层（authoring 端点不写回、不要求写回头）。`samples/authoring/checklist.md` 的 UI 步骤按工作台页面组织；真实 Chrome 自动化 E2E 已复验（2026-12-19，外层 24）；人工/AT 前台复验仍为待验卡。
 
 ## 8. D04 包覆盖矩阵（D04.01–D04.40，对应 17 号任务册 04-作者工具.md 真实标题）
 
-说明：下表逐包对应 17 号任务册 `04-作者工具.md` D04 段的真实标题与验收目标；操作列给出对应模块 op 与实现/样例/测试证据。一个 op 可支撑多个包时逐项核对能力，避免用重复样例补数；样例列写“—”的包由模块测试覆盖。真实浏览器、真实工具链与磁盘级恢复仍按 §9 与 `checklist.md` 标为前台待验，不在此表冒充已完成。
+说明：下表逐包对应 17 号任务册 `04-作者工具.md` D04 段的真实标题与验收目标；操作列给出对应模块 op 与实现/样例/测试证据。一个 op 可支撑多个包时逐项核对能力，避免用重复样例补数；样例列写“—”的包由模块测试覆盖。真实浏览器自动化 E2E 已于 2026-12-19 复验（外层 24）；人工/AT 浏览器、真实工具链与磁盘级恢复仍按 §9 与 `checklist.md` 标为待验，不在此表冒充已完成。
 
 | 包号 | 任务册标题 | 覆盖 op / 实现要点 | 样例请求/文档 | 自动化测试 |
 | --- | --- | --- | --- | --- |
@@ -338,7 +338,7 @@ curl -sS -X POST http://127.0.0.1:8765/api/authoring \
 
 - **纯 JSON 无真实磁盘 I/O**：project/localization/assets 均不在磁盘上扫描工程目录、不写文件、不跑 Git/构建；调用方需把工程文件/文本/资源以 `files`、`asset` base64、defn 原文等参数传入。因此不验证文件系统权限、符号链接、编码 BOM 以外的真实文件异常；CLI 只读单个 `--value` 文件。
 - **GML/引用扫描为轻量实现**：`project`/`assets` 对引用/素材 id 的处理基于传入文本与确定性字符串/规则/轻量扫描（非完整 GML 编译器/语法分析器），不覆盖所有实际 GML 语法；跨文件仅按约定布局与相对路径映射（如 `chapters/*.yaml|json`、`texts/<lang>.json`、`assets/catalog.json`），不兼容任意工程布局。
-- **无真实浏览器/工具链**：本批未在浏览器里点击 `tab-authoring`，未做浏览器 E2E；未调用 UTMT、Steam、真实 `game.ios`、字体/图像渲染器或图像处理库（PNG 只用标准库解析签名/IHDR/CRC/zlib 与 base64 解码）；`layout_check` 的 `wrap`/`suggestion` 是 B03 同源静态模型推演，不代表真实游戏渲染或字体栅格结果。
+- **浏览器复验与工具链边界**：D04 初次交付批未做浏览器操作；2026-12-19 已用真实 Chrome（Playwright 驱动，headless；另有 IAB 可见窗口抽样）做自动化 E2E（342 项检查通过，见外层 24）并修复 favicon 404。未调用 UTMT、Steam、真实 `game.ios`、字体/图像渲染器或图像处理库（PNG 只用标准库解析签名/IHDR/CRC/zlib 与 base64 解码）；`layout_check` 的 `wrap`/`suggestion` 是 B03 同源静态模型推演，不代表真实游戏渲染或字体栅格结果；人工/AT 浏览器复验与真实工具链仍待验。
 - **合成数据与确定性**：所有房间/角色/文本/资源/PNG/哈希均为原创合成占位，不声称对应真实游戏数据或可通关流程；`room_sample_*`/`obj_sample_marker`/`det_authoring_*` 等 ID 仅用于演示契约。README/测试中的 sha256 是当前实现下对合成输入的确定性结果，模块字段/排序若调整需同步更新测试与 README。
 - **业务失败 vs 协议失败**：`ValidationError` 表示请求非法/不安全/不可处理（fail-closed）；部分 op 按设计在结果 JSON 中表达业务问题（如 `check_import_baseline` 不匹配返回 `ok:false + classification`、`rebuild_package` 缺源返回 `rebuilt:false + fail_closed:true`、`import_table` 返回 `clean:false + missing/moved`）。样例与 checklist 同时覆盖成功路径与 `ValidationError` 失败用例；不是所有“问题”都抛异常。
 - **集成与维护口径**：本目录与 `authoring.py`/`cmds/authoring.py`/`server.py`/`workbench_assets/*` 已同批集成并由 `tests/test_authoring*.py` 覆盖；`commands.json`/生成文档/golden 已同步（104 action）。若后续调整字段/排序，应同步更新本目录 README/checklist 与测试断言。

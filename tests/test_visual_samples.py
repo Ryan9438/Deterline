@@ -1081,7 +1081,7 @@ class VisualSamplesTest(unittest.TestCase):
                       "view_y = world_y - viewport.y", "build_wrap",
                       "camera_model", "empty_box_signature", "■",
                       "task_graph.groups", "cross_links", "sample_scope_b",
-                      "没有自动化浏览器 E2E", "前台待验卡"):
+                      "真实 Chrome 自动化 E2E 已跑", "人工/辅助技术复验卡"):
             self.assertIn(token, checklist,
                           f"checklist.md 应包含可执行复验字段 {token!r}")
 
