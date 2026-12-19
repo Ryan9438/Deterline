@@ -1592,6 +1592,507 @@
     return visualRequestKindNeedsModel(kind) && available;
   }
 
+  /* ------------------------------------------------------------------ *
+   * D04 创作流转纯函数：操作清单兜底、模板、摘要、偏好
+   * ------------------------------------------------------------------ */
+
+  var AUTHORING_SCHEMA = "deterline.author-request/v1";
+  var AUTHORING_MODULES = ["project", "localization", "assets"];
+  var AUTHORING_ENDPOINT = "/api/authoring";
+  var AUTHORING_STORAGE_KEY = "deterline.workbench.authoring.v1";
+  var AUTHORING_MODULE_LABELS = {
+    project: "多文件工程",
+    localization: "翻译与本地化",
+    assets: "原创素材"
+  };
+  var AUTHORING_FALLBACK_OPS = {
+    project: [
+      "merge", "source_refs", "partial_validate", "extract_template",
+      "duplicates", "diff_projects", "compare_versions",
+      "check_import_baseline", "approval_marks", "batch_replace",
+      "extract_subproject", "template_version_impact", "unused_assets",
+      "chapter_import_drill", "build_from_three_inputs",
+      "roundtrip_definition"
+    ],
+    localization: [
+      "export_table", "import_table", "merge_translation", "diff_export",
+      "glossary_check", "source_refs", "split_notes", "separate_notes",
+      "runtime_leak_check", "fallback_preview", "revision_ledger",
+      "layout_check", "font_check", "marker_check", "preview_set",
+      "asset_demand_report", "roundtrip"
+    ],
+    assets: [
+      "catalog_validate", "png_check", "replacement_preview", "ref_update",
+      "missing_source", "export_used", "unused_list", "subproject_scope",
+      "diff_assets", "change_package", "compare_versions",
+      "import_baseline", "approval_marks", "template_impact",
+      "chapter_language_import", "rebuild_package", "batch_replace"
+    ]
+  };
+
+  function authoringModules() {
+    return AUTHORING_MODULES.slice();
+  }
+
+  function authoringModuleLabel(module) {
+    var key = String(module === null || module === undefined ? "" : module)
+      .trim();
+    if (hasOwn(AUTHORING_MODULE_LABELS, key)) {
+      return AUTHORING_MODULE_LABELS[key];
+    }
+    return key || "未知模块";
+  }
+
+  function authoringCleanOp(value) {
+    if (typeof value !== "string") {
+      return "";
+    }
+    var text = value.trim();
+    if (!text || text.length > 80) {
+      return "";
+    }
+    if (!/^[A-Za-z0-9_.-]+$/.test(text)) {
+      return "";
+    }
+    return text;
+  }
+
+  function authoringFallbackOps() {
+    var out = {};
+    AUTHORING_MODULES.forEach(function (module) {
+      out[module] = AUTHORING_FALLBACK_OPS[module].slice();
+    });
+    return out;
+  }
+
+  function authoringCleanOpList(value) {
+    var out = [];
+    var seen = {};
+    if (!Array.isArray(value)) {
+      return out;
+    }
+    for (var i = 0; i < value.length && out.length < 200; i += 1) {
+      var op = authoringCleanOp(value[i]);
+      if (op && !hasOwn(seen, op)) {
+        seen[op] = true;
+        out.push(op);
+      }
+    }
+    return out;
+  }
+
+  /* 从 /api/meta 或 authoring.ops 归一化操作清单；缺失/非法回退内置 50 op。 */
+  function authoringNormalizeOps(meta) {
+    var source = null;
+    if (meta && typeof meta === "object" && !Array.isArray(meta)) {
+      if (meta.authoring && typeof meta.authoring === "object" &&
+          !Array.isArray(meta.authoring) &&
+          meta.authoring.ops && typeof meta.authoring.ops === "object") {
+        source = meta.authoring.ops;
+      } else if (meta.ops && typeof meta.ops === "object") {
+        source = meta.ops;
+      } else if (Array.isArray(meta.project) ||
+          Array.isArray(meta.localization) ||
+          Array.isArray(meta.assets)) {
+        source = meta;
+      }
+    }
+    var out = {};
+    AUTHORING_MODULES.forEach(function (module) {
+      var list = source && Array.isArray(source[module])
+        ? authoringCleanOpList(source[module]) : [];
+      if (!list.length) {
+        list = AUTHORING_FALLBACK_OPS[module].slice();
+      }
+      out[module] = list;
+    });
+    return out;
+  }
+
+  /* 归一化 /api/meta authoring 元数据；不信任外部 endpoint/偏好键。 */
+  function authoringNormalizeMeta(meta) {
+    var raw = null;
+    if (meta && typeof meta === "object" && !Array.isArray(meta)) {
+      if (meta.authoring && typeof meta.authoring === "object" &&
+          !Array.isArray(meta.authoring)) {
+        raw = meta.authoring;
+      } else if (meta.ops || meta.modules || meta.schema || meta.total_ops) {
+        raw = meta;
+      }
+    }
+    var ops = authoringNormalizeOps(raw || meta);
+    var counts = {};
+    var total = 0;
+    AUTHORING_MODULES.forEach(function (module) {
+      counts[module] = ops[module].length;
+      total += ops[module].length;
+    });
+    var schema = AUTHORING_SCHEMA;
+    if (raw && typeof raw.schema === "string" && raw.schema.trim()) {
+      var cleaned = raw.schema.trim();
+      if (cleaned.length <= 120 && /^[A-Za-z0-9_.\/-]+$/.test(cleaned)) {
+        schema = cleaned;
+      }
+    }
+    var endpoint = AUTHORING_ENDPOINT;
+    if (raw && raw.endpoint === AUTHORING_ENDPOINT) {
+      endpoint = AUTHORING_ENDPOINT;
+    }
+    var readOnly = true;
+    if (raw && raw.read_only === false) {
+      readOnly = false;
+    }
+    var prefsKey = AUTHORING_STORAGE_KEY;
+    if (raw && typeof raw.prefs_storage_key === "string" &&
+        raw.prefs_storage_key === AUTHORING_STORAGE_KEY) {
+      prefsKey = AUTHORING_STORAGE_KEY;
+    }
+    return {
+      schema: schema,
+      modules: AUTHORING_MODULES.slice(),
+      ops: ops,
+      counts: counts,
+      total_ops: total,
+      endpoint: endpoint,
+      read_only: readOnly,
+      prefs_storage_key: prefsKey
+    };
+  }
+
+  function authoringNormalizeModule(module) {
+    var key = String(module === null || module === undefined ? "" : module)
+      .trim();
+    return AUTHORING_MODULES.indexOf(key) >= 0 ? key : AUTHORING_MODULES[0];
+  }
+
+  function authoringDemoDefnText() {
+    return [
+      "schema: deterline.storyline/v2",
+      "patch_id: det_author_demo",
+      "cjk: false",
+      "rooms:",
+      "  start: room_demo",
+      "npcs:",
+      "  greeter:",
+      "    room: start",
+      "    object: obj_npc_marker",
+      "    x: 120",
+      "    y: 100",
+      "    prompt: \"* Hello./%%\"",
+      "    once: true",
+      "order:",
+      "  - npc:greeter",
+      ""
+    ].join("\n");
+  }
+
+  function authoringDemoChapterText() {
+    return [
+      "rooms:",
+      "  start: room_demo",
+      "npcs:",
+      "  greeter:",
+      "    room: start",
+      "    object: obj_npc_marker",
+      "    x: 120",
+      "    y: 100",
+      "    prompt: \"* Hello./%%\"",
+      "    once: true",
+      "order:",
+      "  - npc:greeter",
+      ""
+    ].join("\n");
+  }
+
+  function authoringDemoProjectFiles() {
+    return {
+      "project.json": JSON.stringify({
+        schema: "deterline.author-project/v1",
+        patch_id: "det_author_demo",
+        chapters: ["one"]
+      }),
+      "chapters/one.yaml": authoringDemoChapterText()
+    };
+  }
+
+  function authoringDemoCatalog() {
+    return {
+      assets: [{
+        id: "spr_guide",
+        name: "Guide",
+        kind: "sprite",
+        file: "guide.png",
+        license: "CC-BY-4.0",
+        purpose: "角色头像",
+        resource_id: "res_guide"
+      }]
+    };
+  }
+
+  /* 请求模板：始终只含 envelope + 该 op 典型最小字段；从不含 model。 */
+  function authoringBuildRequestTemplate(module, op) {
+    var mod = authoringNormalizeModule(module);
+    var cleanOp = authoringCleanOp(op);
+    if (!cleanOp) {
+      cleanOp = AUTHORING_FALLBACK_OPS[mod][0];
+    }
+    var request = {
+      schema: AUTHORING_SCHEMA,
+      module: mod,
+      op: cleanOp
+    };
+    if (mod === "project") {
+      if (cleanOp === "merge" || cleanOp === "source_refs" ||
+          cleanOp === "extract_template" || cleanOp === "duplicates" ||
+          cleanOp === "unused_assets") {
+        request.files = authoringDemoProjectFiles();
+      } else if (cleanOp === "roundtrip_definition") {
+        request.defn_text = authoringDemoDefnText();
+      }
+    } else if (mod === "localization") {
+      if (cleanOp === "export_table" || cleanOp === "preview_set") {
+        request.defn_text = authoringDemoDefnText();
+      }
+    } else if (mod === "assets") {
+      if (cleanOp === "catalog_validate" || cleanOp === "unused_list") {
+        request.catalog = authoringDemoCatalog();
+      }
+    }
+    return request;
+  }
+
+  function authoringPresetList() {
+    var defs = [
+      {module: "project", op: "merge",
+        label: "多文件工程 · merge（最小工程）"},
+      {module: "project", op: "roundtrip_definition",
+        label: "多文件工程 · roundtrip_definition（单定义）"},
+      {module: "localization", op: "export_table",
+        label: "翻译与本地化 · export_table（文本表）"},
+      {module: "assets", op: "catalog_validate",
+        label: "原创素材 · catalog_validate（素材目录）"}
+    ];
+    return defs.map(function (item) {
+      return {
+        module: item.module,
+        op: item.op,
+        label: item.label,
+        request: authoringBuildRequestTemplate(item.module, item.op)
+      };
+    });
+  }
+
+  function authoringBriefText(value, maxLen) {
+    var limit = typeof maxLen === "number" && maxLen > 0 ? maxLen : 160;
+    if (value === null || value === undefined) {
+      return "";
+    }
+    if (Array.isArray(value)) {
+      return "[" + value.length + " 项]";
+    }
+    if (typeof value === "object") {
+      var preferred = ["id", "name", "kind", "op", "ref", "resource",
+        "resource_id", "status", "severity", "code", "message", "file",
+        "line", "chapter", "label", "title", "key", "path"];
+      var parts = [];
+      preferred.forEach(function (key) {
+        if (parts.length >= 6) {
+          return;
+        }
+        if (hasOwn(value, key) && value[key] !== null &&
+            value[key] !== undefined && typeof value[key] !== "object") {
+          var piece = String(value[key]).replace(/[\r\n\t]+/g, " ");
+          if (piece.length > limit) {
+            piece = piece.slice(0, limit) + "…";
+          }
+          parts.push(key + "=" + piece);
+        }
+      });
+      if (parts.length) {
+        return parts.join(" ");
+      }
+      var keys = Object.keys(value).filter(function (key) {
+        return value[key] !== undefined;
+      });
+      return "{" + (keys.length
+        ? keys.slice(0, 4).join(", ") + (keys.length > 4 ? ", …" : "")
+        : "对象") + "}";
+    }
+    var text = typeof value === "string" ? value : String(value);
+    text = text.replace(/[\r\n\t]+/g, " ");
+    if (text.length > limit) {
+      return text.slice(0, limit) + "…";
+    }
+    return text;
+  }
+
+  /* 大结果摘要：仅输出有限计数、诊断/警告/错误与列表前 N 项。 */
+  function authoringSummarizeResult(result) {
+    var data = result;
+    if (typeof data === "string") {
+      var trimmed = data.trim();
+      if (!trimmed) {
+        data = null;
+      } else {
+        try {
+          data = JSON.parse(trimmed);
+        } catch (err) {
+          data = null;
+        }
+      }
+    }
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      return {
+        ok: false,
+        schema: null,
+        module: null,
+        op: null,
+        code: null,
+        error: "结果不是 JSON 对象",
+        keys: 0,
+        metrics: [],
+        diagnostics: [],
+        lists: [],
+        truncated: false
+      };
+    }
+    var specialKeys = ["errors", "warnings", "diagnostics", "issues",
+      "unverified", "limitations", "notes", "recommendations"];
+    var maxGroups = 8;
+    var maxItems = 5;
+    var maxMetrics = 12;
+    var truncated = false;
+    var ok = typeof data.ok === "boolean" ? data.ok
+      : (typeof data.error === "string" && data.error ? false : null);
+    var schema = typeof data.schema === "string"
+      ? authoringBriefText(data.schema, 120) : null;
+    var module = typeof data.module === "string"
+      ? authoringBriefText(data.module, 40) : null;
+    var op = typeof data.op === "string"
+      ? authoringBriefText(data.op, 80) : null;
+    var code = typeof data.code === "string"
+      ? authoringBriefText(data.code, 80) : null;
+    var error = typeof data.error === "string"
+      ? authoringBriefText(data.error, 240) : null;
+    var metrics = [];
+    var diagnostics = [];
+    var lists = [];
+    var keys = Object.keys(data);
+
+    function addMetric(key, value) {
+      if (metrics.length >= maxMetrics) {
+        truncated = true;
+        return;
+      }
+      metrics.push({key: key, value: value});
+    }
+
+    function numeric(value) {
+      return typeof value === "number" && isFinite(value);
+    }
+
+    keys.forEach(function (key) {
+      var value = data[key];
+      var lower = key.toLowerCase();
+      if (numeric(value)) {
+        addMetric(key, value);
+      } else if (value && typeof value === "object" && !Array.isArray(value) &&
+          (lower === "counts" || lower === "summary" || lower === "stats")) {
+        var subKeys = Object.keys(value);
+        if (subKeys.length > 20) {
+          truncated = true;
+        }
+        subKeys.slice(0, 20).forEach(function (subKey) {
+          if (numeric(value[subKey])) {
+            addMetric(lower + "." + subKey, value[subKey]);
+          }
+        });
+      }
+      if (Array.isArray(value)) {
+        var group = {key: key, count: value.length, items: []};
+        var limit = Math.min(value.length, maxItems);
+        for (var i = 0; i < limit; i += 1) {
+          group.items.push(authoringBriefText(value[i], 180));
+        }
+        if (value.length > limit) {
+          truncated = true;
+        }
+        if (specialKeys.indexOf(lower) >= 0) {
+          if (diagnostics.length >= maxGroups) {
+            truncated = true;
+          } else {
+            diagnostics.push(group);
+          }
+        } else if (lists.length >= maxGroups) {
+          truncated = true;
+        } else {
+          lists.push(group);
+        }
+      }
+    });
+
+    return {
+      ok: ok,
+      schema: schema,
+      module: module,
+      op: op,
+      code: code,
+      error: error,
+      keys: keys.length,
+      metrics: metrics,
+      diagnostics: diagnostics,
+      lists: lists,
+      truncated: truncated
+    };
+  }
+
+  function authoringCleanPrefs(raw) {
+    var out = {};
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      return out;
+    }
+    if (typeof raw.module === "string" &&
+        AUTHORING_MODULES.indexOf(raw.module.trim()) >= 0) {
+      out.module = raw.module.trim();
+    }
+    var op = authoringCleanOp(raw.op);
+    if (op) {
+      out.op = op;
+    }
+    return out;
+  }
+
+  function authoringPrefsSerialize(prefs) {
+    try {
+      return JSON.stringify(authoringCleanPrefs(prefs));
+    } catch (err) {
+      return "{}";
+    }
+  }
+
+  function authoringPrefsParse(text) {
+    if (text === null || text === undefined) {
+      return {};
+    }
+    if (typeof text === "string") {
+      var trimmed = text.trim();
+      if (!trimmed) {
+        return {};
+      }
+      var parsed;
+      try {
+        parsed = JSON.parse(trimmed);
+      } catch (err) {
+        return {};
+      }
+      return authoringCleanPrefs(parsed);
+    }
+    if (typeof text === "object" && !Array.isArray(text)) {
+      return authoringCleanPrefs(text);
+    }
+    return {};
+  }
+
   return {
     clone: clone,
     diffLines: diffLines,
@@ -1615,6 +2116,16 @@
     visualFormatSha: visualFormatSha,
     visualDiffStatus: visualDiffStatus,
     visualRequestKindNeedsModel: visualRequestKindNeedsModel,
-    visualRequestShouldIncludeModel: visualRequestShouldIncludeModel
+    visualRequestShouldIncludeModel: visualRequestShouldIncludeModel,
+    authoringModules: authoringModules,
+    authoringModuleLabel: authoringModuleLabel,
+    authoringFallbackOps: authoringFallbackOps,
+    authoringNormalizeOps: authoringNormalizeOps,
+    authoringNormalizeMeta: authoringNormalizeMeta,
+    authoringBuildRequestTemplate: authoringBuildRequestTemplate,
+    authoringPresetList: authoringPresetList,
+    authoringSummarizeResult: authoringSummarizeResult,
+    authoringPrefsSerialize: authoringPrefsSerialize,
+    authoringPrefsParse: authoringPrefsParse
   };
 });

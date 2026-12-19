@@ -1,0 +1,18 @@
+{
+  "schema": "deterline.author-request/v1",
+  "module": "assets",
+  "op": "png_check",
+  "items": [
+    {
+      "asset_id": "spr_sample_hero",
+      "file": "sample_hero.png",
+      "mime": "image/png",
+      "expected_width": 1,
+      "expected_height": 1,
+      "expected_alpha": true
+    }
+  ],
+  "files": {
+    "sample_hero.png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNwAAIAAoUBAVTCeF4AAAAASUVORK5CYII="
+  }
+}

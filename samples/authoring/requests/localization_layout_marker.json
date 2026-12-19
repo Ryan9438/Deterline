@@ -1,0 +1,15 @@
+{
+  "schema": "deterline.author-request/v1",
+  "module": "localization",
+  "op": "layout_check",
+  "entries": [
+    {
+      "id": "npc:painter:prompt",
+      "text": "* 灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯/%%",
+      "source": "* 灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯灯/%%",
+      "lang": "zh"
+    }
+  ],
+  "glyph_chars": "灯",
+  "line_width": 23
+}

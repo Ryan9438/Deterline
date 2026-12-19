@@ -1,0 +1,42 @@
+{
+  "schema": "deterline.author-request/v1",
+  "module": "assets",
+  "op": "rebuild_package",
+  "package": {
+    "catalog": {
+      "assets": [
+        {
+          "id": "spr_sample_hero",
+          "name": "Sample Hero",
+          "kind": "sprite",
+          "file": "sample_hero.png",
+          "license": "CC0-1.0",
+          "purpose": "合成原创素材",
+          "resource_id": "res_spr_sample_hero",
+          "width": 1,
+          "height": 1,
+          "mime": "image/png"
+        },
+        {
+          "id": "notes",
+          "name": "Notes",
+          "kind": "background",
+          "file": "sample_notes.txt",
+          "license": "CC0",
+          "purpose": "合成说明",
+          "resource_id": "res_notes"
+        }
+      ]
+    },
+    "files": {
+      "sample_hero.png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNwAAIAAoUBAVTCeF4AAAAASUVORK5CYII=",
+      "sample_notes.txt": {
+        "text": "原创合成素材说明\n"
+      }
+    },
+    "hashes": {
+      "spr_sample_hero": "293a263ac7e6bbc7b980935c5d682866783e9f5caf060a863dcb2e8e53b5d445",
+      "sample_notes.txt": "38a5d1155742112a44f355e56f26ad58f3b1f246f40e80527542cec4da05d5fb"
+    }
+  }
+}

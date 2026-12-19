@@ -1,0 +1,124 @@
+{
+  "schema": "deterline.author-request/v1",
+  "module": "assets",
+  "op": "change_package",
+  "mode": "build",
+  "old": {
+    "version": "v1",
+    "catalog": {
+      "assets": [
+        {
+          "id": "spr_a",
+          "name": "A",
+          "kind": "sprite",
+          "file": "a.png",
+          "license": "CC0-1.0",
+          "purpose": "合成原创素材",
+          "resource_id": "res_a",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "id": "spr_b",
+          "name": "B",
+          "kind": "sprite",
+          "file": "b.png",
+          "license": "CC0-1.0",
+          "purpose": "合成原创素材",
+          "resource_id": "res_b",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "id": "spr_c",
+          "name": "C",
+          "kind": "sprite",
+          "file": "c.png",
+          "license": "CC0-1.0",
+          "purpose": "合成原创素材",
+          "resource_id": "res_c",
+          "width": 1,
+          "height": 1
+        }
+      ]
+    },
+    "files": {
+      "a.png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNwAAIAAoUBAVTCeF4AAAAASUVORK5CYII=",
+      "b.png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNwAAIAAoUBAVTCeF4AAAAASUVORK5CYII=",
+      "c.png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNwAAIAAoUBAVTCeF4AAAAASUVORK5CYII="
+    },
+    "refs": [
+      {
+        "chapter": "ch1",
+        "node": "n1",
+        "field": "sprite",
+        "asset_id": "spr_a"
+      },
+      {
+        "chapter": "ch1",
+        "node": "n2",
+        "field": "sprite",
+        "asset_id": "spr_b"
+      }
+    ]
+  },
+  "new": {
+    "version": "v2",
+    "catalog": {
+      "assets": [
+        {
+          "id": "spr_a",
+          "name": "A",
+          "kind": "sprite",
+          "file": "a.png",
+          "license": "CC0-1.0",
+          "purpose": "合成原创素材",
+          "resource_id": "res_a",
+          "width": 2,
+          "height": 2
+        },
+        {
+          "id": "spr_b2",
+          "name": "B",
+          "kind": "sprite",
+          "file": "b.png",
+          "license": "CC0-1.0",
+          "purpose": "合成原创素材",
+          "resource_id": "res_b",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "id": "spr_d",
+          "name": "D",
+          "kind": "sprite",
+          "file": "d.png",
+          "license": "CC0-1.0",
+          "purpose": "合成原创素材",
+          "resource_id": "res_d",
+          "width": 2,
+          "height": 2
+        }
+      ]
+    },
+    "files": {
+      "a.png": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAADklEQVR4nGNwAAMGCAUAFQ4DAdSUe+sAAAAASUVORK5CYII=",
+      "b.png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNwAAIAAoUBAVTCeF4AAAAASUVORK5CYII=",
+      "d.png": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAADklEQVR4nGNwAAMGCAUAFQ4DAdSUe+sAAAAASUVORK5CYII="
+    },
+    "refs": [
+      {
+        "chapter": "ch1",
+        "node": "n1",
+        "field": "sprite",
+        "asset_id": "spr_a"
+      },
+      {
+        "chapter": "ch1",
+        "node": "n2",
+        "field": "sprite",
+        "asset_id": "spr_b2"
+      }
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "schema": "deterline.author-request/v1",
+  "module": "visual",
+  "op": "merge"
+}

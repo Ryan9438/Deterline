@@ -1,0 +1,102 @@
+{
+  "schema": "deterline.author-request/v1",
+  "module": "assets",
+  "op": "export_used",
+  "catalog": {
+    "assets": [
+      {
+        "id": "spr_sample_hero",
+        "name": "Sample Hero",
+        "kind": "sprite",
+        "file": "sample_hero.png",
+        "license": "CC0-1.0",
+        "purpose": "合成原创素材",
+        "resource_id": "res_spr_sample_hero",
+        "width": 1,
+        "height": 1,
+        "mime": "image/png"
+      },
+      {
+        "id": "bg_sample_hall",
+        "name": "Sample Hall",
+        "kind": "background",
+        "file": "sample_hall.png",
+        "license": "CC0-1.0",
+        "purpose": "合成原创素材",
+        "resource_id": "res_bg_sample_hall",
+        "width": 2,
+        "height": 2,
+        "mime": "image/png"
+      },
+      {
+        "id": "spr_sample_rare",
+        "name": "Sample Rare",
+        "kind": "sprite",
+        "file": "sample_rare.png",
+        "license": "CC0-1.0",
+        "purpose": "合成原创素材",
+        "resource_id": "res_sample_rare",
+        "width": 2,
+        "height": 2
+      },
+      {
+        "id": "spr_sample_side",
+        "name": "Sample Side",
+        "kind": "sprite",
+        "file": "sample_side.png",
+        "license": "CC0-1.0",
+        "purpose": "合成原创素材",
+        "resource_id": "res_sample_side",
+        "width": 1,
+        "height": 2
+      }
+    ]
+  },
+  "files": {
+    "sample_hero.png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNwAAIAAoUBAVTCeF4AAAAASUVORK5CYII=",
+    "sample_hall.png": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAADklEQVR4nGNwAAMGCAUAFQ4DAdSUe+sAAAAASUVORK5CYII=",
+    "sample_side.png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAACCAAAAAC86un7AAAADElEQVR4nGNwYHAAAAEEAIFoDQKvAAAAAElFTkSuQmCC"
+  },
+  "selected_chapters": [
+    "welcome",
+    "gallery"
+  ],
+  "chapters": {
+    "welcome": [
+      "n1",
+      "n2"
+    ],
+    "gallery": [
+      "n3"
+    ],
+    "attic": [
+      "n4"
+    ]
+  },
+  "refs": [
+    {
+      "chapter": "welcome",
+      "node": "n1",
+      "field": "sprite",
+      "asset_id": "spr_sample_hero"
+    },
+    {
+      "chapter": "welcome",
+      "node": "n2",
+      "field": "background",
+      "asset_id": "bg_sample_hall"
+    },
+    {
+      "chapter": "gallery",
+      "node": "n3",
+      "field": "sprite",
+      "asset_id": "spr_sample_hero"
+    },
+    {
+      "chapter": "attic",
+      "node": "n4",
+      "field": "sprite",
+      "asset_id": "spr_sample_rare"
+    }
+  ]
+}

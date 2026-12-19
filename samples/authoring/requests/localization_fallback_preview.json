@@ -1,0 +1,16 @@
+{
+  "schema": "deterline.author-request/v1",
+  "module": "localization",
+  "op": "fallback_preview",
+  "defn_text": "schema: deterline.storyline/v2\npatch_id: det_authoring_loc\ncjk: true\nrooms:\n  atelier: room_sample_atelier\n  cellar: room_sample_cellar\nnpcs:\n  painter:\n    room: atelier\n    object: obj_sample_marker\n    x: 120\n    y: 100\n    range: 60\n    prompt: \"* 你好，画师。& 要看看调色板吗？&         Yes         No      \\C \"\n    yes_text: \"* 请跟我来。/%%\"\n    no_text: \"* 那再等等吧。/%%\"\n    once: true\n  lamplighter:\n    room: cellar\n    object: obj_sample_marker\n    x: 180\n    y: 140\n    range: 60\n    prompt: \"* 地窖的灯还亮着，你听见风了吗？/%%\"\n    once: true\norder:\n  - npc:painter\n  - npc:lamplighter\n",
+  "target_lang": "en",
+  "translations": {
+    "en": [
+      {
+        "id": "npc:painter:prompt",
+        "text": "* Hello, painter.& Care to see the palette?&         Yes         No      \\C ",
+        "lang": "en"
+      }
+    ]
+  }
+}

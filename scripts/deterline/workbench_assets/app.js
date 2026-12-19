@@ -9,7 +9,12 @@
   var V2_SCHEMA = "deterline.storyline/v2";
   var PAGE_SIZE = 3;
   var TAB_ORDER = ["project", "form", "resources", "history", "visual", "export"];
+  TAB_ORDER.splice(5, 0, "authoring");
   var VISUAL_PREFS_KEY = "deterline.workbench.visual.v1";
+  var AUTHORING_PREFS_KEY = "deterline.workbench.authoring.v1";
+  var AUTHORING_SCHEMA = "deterline.author-request/v1";
+  var AUTHORING_MODULES = ["project", "localization", "assets"];
+  var AUTHORING_ENDPOINT = "/api/authoring";
   var VISUAL_NS = "http://www.w3.org/2000/svg";
   var VISUAL_FALLBACK_META = {
     schema: "deterline.visual/v1",
@@ -56,6 +61,18 @@
       match: null
     },
     receipts: [],
+    authoringMeta: null,
+    authoring: {
+      module: "project",
+      op: "merge",
+      ops: null,
+      seq: 0,
+      busy: false,
+      lastResult: null,
+      lastError: null,
+      templateText: "",
+      metaSource: ""
+    },
     visual: {
       kind: "route",
       seq: 0,
@@ -1465,6 +1482,7 @@
     state.draftText = null;
     state.exportPending = true;
     state.exportSeq += 1;
+    onAuthoringModelChanged();
     onVisualModelChanged();
     renderForm();
     renderResources();
@@ -2969,6 +2987,7 @@
       };
     }
     showValidation(validation);
+    onAuthoringModelChanged();
     onVisualModelChanged();
     renderAll();
     scheduleExportPreview(true);
@@ -10240,6 +10259,877 @@
   }
 
   /* ------------------------------------------------------------------ *
+   * D04 创作流转事件绑定、请求执行、结果摘要与导入导出
+   * ------------------------------------------------------------------ */
+
+  function authoringOn(id, eventName, handler) {
+    var node = byId(id);
+    if (node) {
+      node.addEventListener(eventName, handler);
+    }
+  }
+
+  function authoringSetParseError(message) {
+    var node = byId("authoringRequestParseError");
+    if (!node) {
+      return;
+    }
+    node.textContent = message ? String(message) : "";
+  }
+
+  function setAuthoringStatus(message, kind) {
+    var area = byId("authoringStatus");
+    if (!area) {
+      setStatus(message, kind);
+      return;
+    }
+    area.textContent = String(message === null || message === undefined ? "" : message);
+    area.className = "authoring-status" + (kind ? " " + kind : "");
+  }
+
+  function authoringErrorDetails(err) {
+    var data = err && err.data && typeof err.data === "object" ? err.data : null;
+    var code = "";
+    var message = "";
+    if (err && err.data && err.data.code !== undefined &&
+        err.data.code !== null && err.data.code !== "") {
+      code = String(err.data.code);
+    }
+    if (err && err.data && err.data.error !== undefined &&
+        err.data.error !== null && err.data.error !== "") {
+      message = String(err.data.error);
+    } else if (data && data.message !== undefined && data.message !== null) {
+      message = String(data.message);
+    }
+    if (!message) {
+      message = err && err.message ? String(err.message) : String(err);
+    }
+    if (!code && err && err.status) {
+      code = "HTTP " + String(err.status);
+    }
+    return {code: code, message: message};
+  }
+
+  function authoringErrorMessage(err) {
+    var details = authoringErrorDetails(err);
+    return details.code
+      ? details.message + "（code " + details.code + "）"
+      : details.message;
+  }
+
+  function authoringEnsureOps() {
+    var a = state.authoring;
+    if (M && M.authoringNormalizeMeta && !state.authoringMeta) {
+      state.authoringMeta = M.authoringNormalizeMeta(null);
+    }
+    if (!a.ops || typeof a.ops !== "object") {
+      a.ops = M && M.authoringNormalizeOps
+        ? M.authoringNormalizeOps(null)
+        : {project: [], localization: [], assets: []};
+    }
+    if (!a.metaSource) {
+      a.metaSource = "内置兜底（尚未读取 /api/meta）";
+    }
+  }
+
+  function authoringNormalizeSelection() {
+    authoringEnsureOps();
+    var a = state.authoring;
+    if (AUTHORING_MODULES.indexOf(a.module) < 0) {
+      a.module = "project";
+    }
+    var map = a.ops && typeof a.ops === "object" ? a.ops : {};
+    var list = Array.isArray(map[a.module]) ? map[a.module] : [];
+    if (!list.length && M && M.authoringFallbackOps) {
+      var fallback = M.authoringFallbackOps();
+      if (fallback && Array.isArray(fallback[a.module]) &&
+          fallback[a.module].length) {
+        list = fallback[a.module];
+      }
+    }
+    var op = typeof a.op === "string" ? a.op.trim() : "";
+    if (!op || list.indexOf(op) < 0) {
+      op = list.length ? list[0] : "";
+    }
+    a.op = op;
+  }
+
+  function authoringApplyPrefs(prefs) {
+    if (!prefs || typeof prefs !== "object") {
+      return;
+    }
+    if (typeof prefs.module === "string" &&
+        AUTHORING_MODULES.indexOf(prefs.module.trim()) >= 0) {
+      state.authoring.module = prefs.module.trim();
+    }
+    if (typeof prefs.op === "string" && prefs.op.trim()) {
+      state.authoring.op = prefs.op.trim();
+    }
+  }
+
+  function authoringCollectPrefs() {
+    var a = state.authoring;
+    return {
+      module: a.module,
+      op: a.op
+    };
+  }
+
+  function saveAuthoringPrefs() {
+    try {
+      if (!root.localStorage || !M.authoringPrefsSerialize) {
+        return;
+      }
+      root.localStorage.setItem(
+        AUTHORING_PREFS_KEY, M.authoringPrefsSerialize(authoringCollectPrefs()));
+    } catch (err) {
+      /* quota / 禁用 localStorage：忽略，不影响请求 */
+    }
+  }
+
+  function loadAuthoringPrefs() {
+    authoringEnsureOps();
+    try {
+      if (root.localStorage && M.authoringPrefsParse) {
+        var raw = root.localStorage.getItem(AUTHORING_PREFS_KEY);
+        if (raw) {
+          authoringApplyPrefs(M.authoringPrefsParse(raw));
+        }
+      }
+    } catch (err) {
+      /* localStorage 禁用或内容损坏：回落默认偏好 */
+    }
+    authoringNormalizeSelection();
+    renderAuthoringControls();
+    renderAuthoringPresets();
+    authoringMaybeUpdateTemplate();
+    renderAuthoringPanel();
+  }
+
+  function authoringApplyMeta(meta) {
+    if (!M) {
+      return;
+    }
+    var hasMeta = !!(meta && typeof meta === "object" && meta.authoring &&
+      typeof meta.authoring === "object" && !Array.isArray(meta.authoring));
+    if (M.authoringNormalizeMeta) {
+      state.authoringMeta = M.authoringNormalizeMeta(hasMeta ? meta : null);
+    }
+    if (M.authoringNormalizeOps) {
+      state.authoring.ops = M.authoringNormalizeOps(hasMeta ? meta : null);
+    }
+    var hasOps = hasMeta && meta.authoring.ops &&
+      typeof meta.authoring.ops === "object" &&
+      !Array.isArray(meta.authoring.ops);
+    state.authoring.metaSource = hasOps
+      ? "/api/meta authoring" : "内置兜底（meta 未提供 authoring.ops）";
+    authoringNormalizeSelection();
+    renderAuthoringControls();
+    renderAuthoringPresets();
+    renderAuthoringModelHint();
+    if (state.activeTab === "authoring") {
+      renderAuthoringPanel();
+    }
+  }
+
+  function renderAuthoringModelHint() {
+    var host = byId("authoringModelHint");
+    if (!host) {
+      return;
+    }
+    var model = state.model;
+    if (model && typeof model === "object") {
+      var patch = typeof model.patch_id === "string" && model.patch_id
+        ? model.patch_id : "未命名";
+      host.textContent = "当前已载入模型（patch_id：" + patch +
+        "，schema " + String(model.schema || "—") +
+        "）可供参考或粘贴到 defn_text；工作台不会自动把 model 注入 authoring 请求。";
+    } else {
+      host.textContent = "当前尚未载入模型：如请求需要 defn_text，可打开 YAML 或载入演示后参考，" +
+        "也可直接粘贴定义文本；工作台不会自动把 model 注入 authoring 请求。";
+    }
+  }
+
+  function onAuthoringModelChanged() {
+    renderAuthoringModelHint();
+  }
+
+  function renderAuthoringControls() {
+    authoringEnsureOps();
+    var a = state.authoring;
+    var moduleSelect = byId("authoringModule");
+    if (moduleSelect) {
+      var moduleValue = AUTHORING_MODULES.indexOf(a.module) >= 0
+        ? a.module : "project";
+      if (moduleSelect.value !== moduleValue) {
+        moduleSelect.value = moduleValue;
+      }
+    }
+    var map = a.ops && typeof a.ops === "object" ? a.ops : {};
+    var list = Array.isArray(map[a.module]) ? map[a.module].slice() : [];
+    if (!list.length && M && M.authoringFallbackOps) {
+      var fallback = M.authoringFallbackOps();
+      list = fallback && Array.isArray(fallback[a.module])
+        ? fallback[a.module] : [];
+    }
+    var items = list.map(function (op) {
+      return {value: op, text: op};
+    });
+    fillVisualSelect(byId("authoringOp"), items, a.op);
+    var info = byId("authoringMetaInfo");
+    if (info) {
+      var meta = state.authoringMeta || {};
+      var counts = meta.counts && typeof meta.counts === "object"
+        ? meta.counts : {};
+      var total = typeof meta.total_ops === "number" ? meta.total_ops : 0;
+      info.textContent = "操作列表来源：" + (a.metaSource || "内置兜底") +
+        " · 共 " + String(total) + " 个 op（project " +
+        String(counts.project || 0) + " / localization " +
+        String(counts.localization || 0) + " / assets " +
+        String(counts.assets || 0) + "）· 接口 POST " +
+        AUTHORING_ENDPOINT + "（纯 JSON 只读）";
+    }
+    renderAuthoringModelHint();
+  }
+
+  function renderAuthoringPresets() {
+    var host = byId("authoringPresets");
+    if (!host || !M || !M.authoringPresetList) {
+      return;
+    }
+    clear(host);
+    var presets = M.authoringPresetList();
+    (Array.isArray(presets) ? presets : []).forEach(function (preset) {
+      if (!preset || typeof preset !== "object" || !preset.request) {
+        return;
+      }
+      var label = preset.label !== undefined && preset.label !== null
+        ? String(preset.label)
+        : String(preset.module || "") + " · " + String(preset.op || "");
+      var btn = el("button", {
+        type: "button",
+        className: "authoring-preset-button",
+        text: label,
+        data: {
+          module: String(preset.module || ""),
+          op: String(preset.op || "")
+        }
+      });
+      btn.addEventListener("click", function () {
+        authoringApplyPreset(preset);
+      });
+      host.appendChild(btn);
+    });
+  }
+
+  function authoringApplyPreset(preset) {
+    if (!preset || typeof preset !== "object" || !preset.request ||
+        typeof preset.request !== "object" || Array.isArray(preset.request)) {
+      return;
+    }
+    authoringEnsureOps();
+    var a = state.authoring;
+    var module = String(preset.request.module || preset.module || "");
+    var op = String(preset.request.op || preset.op || "");
+    if (AUTHORING_MODULES.indexOf(module) >= 0) {
+      a.module = module;
+    }
+    if (op) {
+      a.op = op;
+    }
+    renderAuthoringControls();
+    saveAuthoringPrefs();
+    var node = byId("authoringRequestJson");
+    var text = JSON.stringify(preset.request, null, 2) + "\n";
+    if (node) {
+      node.value = text;
+    }
+    a.templateText = text;
+    authoringSetParseError("");
+    var label = M && M.authoringModuleLabel
+      ? M.authoringModuleLabel(a.module) : a.module;
+    setAuthoringStatus("已填充 " + label + " · " + a.op +
+      " 模板：可编辑后点击「校验并执行」。", "");
+  }
+
+  function authoringMaybeUpdateTemplate() {
+    var node = byId("authoringRequestJson");
+    if (!node || !M || !M.authoringBuildRequestTemplate) {
+      return;
+    }
+    var a = state.authoring;
+    var current = String(node.value || "").trim();
+    var previous = typeof a.templateText === "string"
+      ? a.templateText.trim() : "";
+    if (current && (!previous || current !== previous)) {
+      return;
+    }
+    var template = M.authoringBuildRequestTemplate(a.module, a.op);
+    var text = JSON.stringify(template, null, 2) + "\n";
+    node.value = text;
+    a.templateText = text;
+    authoringSetParseError("");
+  }
+
+  function authoringStatusLine(summary) {
+    var isError = !!(summary && summary.ok === false);
+    var parts = ["状态：" + (isError ? "error" : "ok")];
+    if (summary && summary.code) {
+      parts.push("code " + String(summary.code));
+    }
+    parts.push("module " + String((summary && summary.module) ||
+      state.authoring.module));
+    parts.push("op " + String((summary && summary.op) || state.authoring.op));
+    if (isError) {
+      if (summary && summary.error) {
+        parts.push("error " + String(summary.error));
+      }
+    } else {
+      parts.push("schema " + String((summary && summary.schema) || "—"));
+    }
+    return parts.join(" · ");
+  }
+
+  function authoringGroupPreview(group, className) {
+    var box = el("div", {className: className});
+    var count = typeof group.count === "number" ? group.count : 0;
+    var items = Array.isArray(group.items) ? group.items : [];
+    box.appendChild(el("h6", {
+      text: String(group.key) + "（共 " + String(count) + " 项，显示前 " +
+        String(items.length) + " 项）"
+    }));
+    if (!items.length) {
+      box.appendChild(el("p", {className: "hint", text: "（空）"}));
+      return box;
+    }
+    var list = el("ul", {className: "authoring-preview-list"});
+    items.forEach(function (text) {
+      list.appendChild(el("li", {
+        text: text === "" ? "（空文本）" : String(text)
+      }));
+    });
+    box.appendChild(list);
+    if (count > items.length) {
+      box.appendChild(el("p", {
+        className: "hint",
+        text: "… 其余 " + String(count - items.length) +
+          " 项仅在完整 JSON 中显示。"
+      }));
+    }
+    return box;
+  }
+
+  function renderAuthoringResult(result) {
+    var summary = M && M.authoringSummarizeResult
+      ? M.authoringSummarizeResult(result)
+      : {
+        ok: result && result.ok === false ? false : true,
+        schema: result && result.schema ? String(result.schema) : null,
+        module: result && result.module ? String(result.module) : null,
+        op: result && result.op ? String(result.op) : null,
+        code: result && result.code ? String(result.code) : null,
+        error: result && result.error ? String(result.error) : null,
+        keys: result && typeof result === "object" ? Object.keys(result).length : 0,
+        metrics: [],
+        diagnostics: [],
+        lists: [],
+        truncated: false
+      };
+    setAuthoringStatus(authoringStatusLine(summary),
+      summary.ok === false ? "error" : "ok");
+    var host = byId("authoringResultSummary");
+    if (host) {
+      clear(host);
+      var badges = el("div", {className: "authoring-badges"});
+      var okBadge = el("span", {
+        className: "visual-badge authoring-badge " +
+          (summary.ok === false ? "error" : "ok")
+      });
+      okBadge.appendChild(el("span", {
+        className: "visual-badge-glyph",
+        text: summary.ok === false ? "✗" : "✓"
+      }));
+      okBadge.appendChild(document.createTextNode(" "));
+      okBadge.appendChild(el("span", {
+        text: summary.ok === false ? "失败（error）" : "成功（ok）"
+      }));
+      badges.appendChild(okBadge);
+      var schemaBadge = el("span", {
+        className: "visual-badge authoring-schema-badge info"
+      });
+      schemaBadge.appendChild(el("span", {
+        className: "visual-badge-glyph",
+        text: "§"
+      }));
+      schemaBadge.appendChild(document.createTextNode(" "));
+      schemaBadge.appendChild(el("span", {
+        text: "schema: " + (summary.schema || "—")
+      }));
+      badges.appendChild(schemaBadge);
+      badges.appendChild(el("span", {
+        className: "authoring-badge-meta",
+        text: "module " + (summary.module || "—") +
+          " · op " + (summary.op || "—")
+      }));
+      if (summary.code) {
+        badges.appendChild(el("span", {
+          className: "authoring-badge-meta",
+          text: "code " + String(summary.code)
+        }));
+      }
+      host.appendChild(badges);
+      if (summary.error) {
+        host.appendChild(el("p", {
+          className: "authoring-error-text",
+          text: "error: " + String(summary.error)
+        }));
+      }
+      if (summary.metrics.length) {
+        host.appendChild(el("h5", {text: "关键计数"}));
+        var dl = el("dl", {className: "authoring-metrics"});
+        summary.metrics.forEach(function (item) {
+          dl.appendChild(el("dt", {text: String(item.key)}));
+          dl.appendChild(el("dd", {text: String(item.value)}));
+        });
+        host.appendChild(dl);
+      }
+      if (summary.diagnostics.length) {
+        host.appendChild(el("h5", {text: "诊断 / 错误 / 警告摘要"}));
+        summary.diagnostics.forEach(function (group) {
+          host.appendChild(authoringGroupPreview(
+            group, "authoring-diagnostic-group"));
+        });
+      }
+      if (summary.lists.length) {
+        host.appendChild(el("h5", {text: "列表前 N 项（摘要）"}));
+        summary.lists.forEach(function (group) {
+          host.appendChild(authoringGroupPreview(group, "authoring-list-group"));
+        });
+      }
+      if (!summary.metrics.length && !summary.diagnostics.length &&
+          !summary.lists.length) {
+        host.appendChild(el("p", {
+          className: "hint",
+          text: "该结果没有可摘要的计数或列表；完整 JSON 见下方。"
+        }));
+      }
+      if (summary.truncated) {
+        host.appendChild(el("p", {
+          className: "hint authoring-truncated",
+          text: "结果较大：概览仅显示前 N 项摘要，完整内容见下方 JSON。"
+        }));
+      }
+    }
+    var jsonNode = byId("authoringResultJson");
+    if (jsonNode) {
+      try {
+        jsonNode.textContent = JSON.stringify(result, null, 2);
+      } catch (err) {
+        jsonNode.textContent = String(result);
+      }
+    }
+    var metaNode = byId("authoringResultMeta");
+    if (metaNode) {
+      metaNode.textContent = "字段 " + String(summary.keys) + " 个 · 摘要" +
+        (summary.truncated ? "已截断" : "完整") + " · 模块 " +
+        String(summary.module || "—") + " · op " +
+        String(summary.op || "—") + " · schema " +
+        String(summary.schema || "—");
+    }
+    var exportStatus = byId("authoringExportStatus");
+    if (exportStatus) {
+      exportStatus.textContent = "结果已就绪：可导出或复制完整 JSON（只读结果）。";
+    }
+  }
+
+  function showAuthoringRequestError(message) {
+    var text = String(message === null || message === undefined ? "" : message);
+    authoringSetParseError(text);
+    state.authoring.lastResult = null;
+    state.authoring.lastError = {code: "", message: text};
+    setAuthoringStatus("状态：error · 请求未发送 · error " + text, "error");
+    var host = byId("authoringResultSummary");
+    if (host) {
+      clear(host);
+      var box = el("div", {className: "visual-error-box authoring-error-box"});
+      box.appendChild(el("strong", {text: "请求 JSON 校验失败（未发送）"}));
+      box.appendChild(el("p", {text: text}));
+      host.appendChild(box);
+    }
+    var jsonNode = byId("authoringResultJson");
+    if (jsonNode) {
+      jsonNode.textContent = "";
+    }
+    var metaNode = byId("authoringResultMeta");
+    if (metaNode) {
+      metaNode.textContent = "请求未发送 · 请修正请求 JSON";
+    }
+    var exportStatus = byId("authoringExportStatus");
+    if (exportStatus) {
+      exportStatus.textContent = "尚未有可导出的结果。";
+    }
+  }
+
+  function showAuthoringError(err) {
+    var details = authoringErrorDetails(err);
+    state.authoring.lastResult = null;
+    state.authoring.lastError = {
+      code: details.code,
+      message: details.message
+    };
+    var statusText = "状态：error";
+    if (details.code) {
+      statusText += " · code " + details.code;
+    }
+    statusText += " · module " + state.authoring.module +
+      " · op " + state.authoring.op + " · error " + details.message;
+    setAuthoringStatus(statusText, "error");
+    var host = byId("authoringResultSummary");
+    if (host) {
+      clear(host);
+      var box = el("div", {className: "visual-error-box authoring-error-box"});
+      box.appendChild(el("strong", {text: "authoring 请求失败"}));
+      if (details.code) {
+        box.appendChild(el("p", {
+          className: "authoring-error-code",
+          text: "code: " + details.code
+        }));
+      }
+      box.appendChild(el("p", {text: "error: " + details.message}));
+      host.appendChild(box);
+    }
+    var jsonNode = byId("authoringResultJson");
+    if (jsonNode) {
+      var payload = {ok: false, error: details.message};
+      if (details.code) {
+        payload.code = details.code;
+      }
+      jsonNode.textContent = JSON.stringify(payload, null, 2);
+    }
+    var metaNode = byId("authoringResultMeta");
+    if (metaNode) {
+      metaNode.textContent = "失败 · code " + (details.code || "—") +
+        " · 未生成成功结果";
+    }
+    var exportStatus = byId("authoringExportStatus");
+    if (exportStatus) {
+      exportStatus.textContent = "失败结果不可导出；请修正请求后重试。";
+    }
+  }
+
+  function authoringCheckFinite(value, depth) {
+    if (depth > 64) {
+      return {ok: false, error: "authoring 请求 JSON 嵌套过深（超过 64 层），已拒绝。"};
+    }
+    if (typeof value === "number" && !isFinite(value)) {
+      return {ok: false, error: "authoring 请求 JSON 含非有限数值（NaN/Infinity），已拒绝发送。"};
+    }
+    if (Array.isArray(value)) {
+      for (var i = 0; i < value.length; i += 1) {
+        var arrayResult = authoringCheckFinite(value[i], depth + 1);
+        if (!arrayResult.ok) {
+          return arrayResult;
+        }
+      }
+      return {ok: true};
+    }
+    if (value && typeof value === "object") {
+      var keys = Object.keys(value);
+      for (var j = 0; j < keys.length; j += 1) {
+        var objectResult = authoringCheckFinite(value[keys[j]], depth + 1);
+        if (!objectResult.ok) {
+          return objectResult;
+        }
+      }
+    }
+    return {ok: true};
+  }
+
+  function authoringParseStrictJson(text) {
+    var raw = String(text === null || text === undefined ? "" : text).trim();
+    if (!raw) {
+      return {
+        empty: true,
+        ok: false,
+        error: "请粘贴或载入 authoring 请求 JSON 对象。"
+      };
+    }
+    if (raw.length > 2 * 1024 * 1024) {
+      return {
+        empty: false,
+        ok: false,
+        error: "authoring 请求 JSON 过大（超过 2 MB 上限），已拒绝。"
+      };
+    }
+    var parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (err) {
+      return {
+        empty: false,
+        ok: false,
+        error: "authoring 请求 JSON 解析失败：" +
+          (err && err.message ? err.message : String(err))
+      };
+    }
+    var finite = authoringCheckFinite(parsed, 0);
+    if (!finite.ok) {
+      return {empty: false, ok: false, error: finite.error};
+    }
+    return {empty: false, ok: true, value: parsed};
+  }
+
+  function authoringValidateRequestShape(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      return {
+        ok: false,
+        error: "authoring 请求 JSON 顶层必须是对象（例如 {\"schema\":\"deterline.author-request/v1\",\"module\":\"project\",\"op\":\"merge\"}）。"
+      };
+    }
+    if (value.schema !== AUTHORING_SCHEMA) {
+      return {
+        ok: false,
+        error: "authoring 请求 schema 必须是 " + AUTHORING_SCHEMA +
+          "（收到 " + (value.schema === undefined ? "未提供" : String(value.schema)) + "）。"
+      };
+    }
+    if (AUTHORING_MODULES.indexOf(value.module) < 0) {
+      return {
+        ok: false,
+        error: "authoring 请求 module 必须是 project / localization / assets 之一（收到 " +
+          (value.module === undefined ? "未提供" : String(value.module)) + "）。"
+      };
+    }
+    if (typeof value.op !== "string" || !value.op || value.op.length > 80 ||
+        !/^[A-Za-z0-9_.-]+$/.test(value.op)) {
+      return {
+        ok: false,
+        error: "authoring 请求 op 必须是非空操作名（仅限字母、数字、下划线、点与连字符，最长 80 字符）。"
+      };
+    }
+    return {ok: true};
+  }
+
+  function requestAuthoring() {
+    var a = state.authoring;
+    var node = byId("authoringRequestJson");
+    var text = node ? String(node.value || "") : "";
+    var parsed = authoringParseStrictJson(text);
+    if (!parsed.ok) {
+      showAuthoringRequestError(parsed.error);
+      return;
+    }
+    var shape = authoringValidateRequestShape(parsed.value);
+    if (!shape.ok) {
+      showAuthoringRequestError(shape.error);
+      return;
+    }
+    authoringSetParseError("");
+    a.module = parsed.value.module;
+    a.op = parsed.value.op;
+    authoringEnsureOps();
+    renderAuthoringControls();
+    saveAuthoringPrefs();
+    var seq = a.seq + 1;
+    a.seq = seq;
+    a.busy = true;
+    a.lastError = null;
+    setAuthoringStatus("正在执行 " + a.module + " · " + a.op +
+      "（纯 JSON 只读请求）…", "");
+    apiJson("POST", "/api/authoring", parsed.value).then(function (result) {
+      if (seq !== a.seq) {
+        return;
+      }
+      if (!result || typeof result !== "object" || Array.isArray(result)) {
+        throw new Error("服务端返回了无效的 authoring 结果");
+      }
+      if (result.ok === false) {
+        var errLike = new Error(
+          typeof result.error === "string" && result.error
+            ? result.error : "服务端返回失败");
+        errLike.data = result;
+        throw errLike;
+      }
+      a.busy = false;
+      a.lastResult = result;
+      a.lastError = null;
+      renderAuthoringResult(result);
+      saveAuthoringPrefs();
+    }).catch(function (err) {
+      if (seq !== a.seq) {
+        return;
+      }
+      a.busy = false;
+      showAuthoringError(err);
+    });
+  }
+
+  function authoringResultJsonString() {
+    var result = state.authoring.lastResult;
+    if (!result || typeof result !== "object") {
+      return "";
+    }
+    try {
+      return JSON.stringify(result, null, 2) + "\n";
+    } catch (err) {
+      return "";
+    }
+  }
+
+  function authoringSafeFileSegment(value, fallback) {
+    var text = value === null || value === undefined ? "" : String(value).trim();
+    text = text.replace(/[^A-Za-z0-9_.-]+/g, "_").replace(/^_+|_+$/g, "");
+    return text || fallback || "authoring";
+  }
+
+  function authoringExportResult() {
+    var statusNode = byId("authoringExportStatus");
+    var text = authoringResultJsonString();
+    if (!text) {
+      if (statusNode) {
+        statusNode.textContent = "尚未有可导出的 authoring 结果：请先成功执行请求。";
+      }
+      setAuthoringStatus("尚无结果可导出：请先执行请求。", "warn");
+      return;
+    }
+    var result = state.authoring.lastResult || {};
+    var mod = authoringSafeFileSegment(
+      result.module || state.authoring.module, "module");
+    var op = authoringSafeFileSegment(
+      result.op || state.authoring.op, "op");
+    var filename = "authoring_" + mod + "_" + op + ".json";
+    downloadText(filename, text, "application/json;charset=utf-8");
+    if (statusNode) {
+      statusNode.textContent = "已导出完整结果 JSON：" + filename +
+        "（只读结果，不写本地工程文件）。";
+    }
+    setAuthoringStatus("已导出 authoring 结果：" + filename, "ok");
+  }
+
+  function authoringCopyResult() {
+    var statusNode = byId("authoringExportStatus");
+    var text = authoringResultJsonString();
+    if (!text) {
+      if (statusNode) {
+        statusNode.textContent = "尚未有可复制的 authoring 结果：请先成功执行请求。";
+      }
+      setAuthoringStatus("尚无结果可复制：请先执行请求。", "warn");
+      return;
+    }
+    copyText(text).then(function () {
+      if (statusNode) {
+        statusNode.textContent = "已复制完整结果 JSON 到剪贴板。";
+      }
+      setAuthoringStatus("已复制 authoring 结果 JSON。", "ok");
+    }).catch(function (err) {
+      var message = err && err.message ? err.message : String(err);
+      if (statusNode) {
+        statusNode.textContent = "复制失败：" + message + "（可改用「导出结果 JSON」）。";
+      }
+      setAuthoringStatus("复制 authoring 结果失败：" + message, "warn");
+    });
+  }
+
+  function renderAuthoringPanel() {
+    authoringEnsureOps();
+    renderAuthoringControls();
+    var summary = byId("authoringResultSummary");
+    var jsonNode = byId("authoringResultJson");
+    var metaNode = byId("authoringResultMeta");
+    if (!state.authoring.lastResult && !state.authoring.lastError) {
+      if (summary) {
+        clear(summary);
+        summary.appendChild(el("p", {
+          className: "visual-empty authoring-empty",
+          text: "尚未执行请求：当前没有结果。选择模块/操作或预设后点击「校验并执行」。"
+        }));
+      }
+      if (jsonNode) {
+        jsonNode.textContent = "";
+      }
+      if (metaNode) {
+        metaNode.textContent = "尚未执行请求";
+      }
+    } else if (state.authoring.lastResult && summary && !summary.firstChild) {
+      renderAuthoringResult(state.authoring.lastResult);
+    }
+  }
+
+  function bindAuthoringEvents() {
+    authoringOn("authoringModule", "change", function () {
+      var select = byId("authoringModule");
+      state.authoring.module = select
+        ? String(select.value || "project") : "project";
+      authoringNormalizeSelection();
+      saveAuthoringPrefs();
+      renderAuthoringControls();
+      authoringMaybeUpdateTemplate();
+      var label = M && M.authoringModuleLabel
+        ? M.authoringModuleLabel(state.authoring.module)
+        : state.authoring.module;
+      setAuthoringStatus("模块已切换为 " + label + " · " +
+        state.authoring.op + "：文本框为空或为旧模板时已更新模板。", "");
+    });
+    authoringOn("authoringOp", "change", function () {
+      var select = byId("authoringOp");
+      state.authoring.op = select ? String(select.value || "") : "";
+      if (!state.authoring.op) {
+        authoringNormalizeSelection();
+      }
+      saveAuthoringPrefs();
+      renderAuthoringControls();
+      authoringMaybeUpdateTemplate();
+      setAuthoringStatus("操作已切换为 " + state.authoring.op +
+        "：文本框为空或为旧模板时已更新模板。", "");
+    });
+    authoringOn("authoringRequestJson", "input", function () {
+      authoringSetParseError("");
+    });
+    authoringOn("authoringRequestFile", "change", function () {
+      var input = byId("authoringRequestFile");
+      var files = input && input.files ? input.files : [];
+      var file = files.length ? files[0] : null;
+      if (input) {
+        input.value = "";
+      }
+      if (!file) {
+        return;
+      }
+      readFileText(file).then(function (text) {
+        var body = String(text || "");
+        var node = byId("authoringRequestJson");
+        if (node) {
+          node.value = body;
+        }
+        state.authoring.templateText = "";
+        authoringSetParseError("");
+        setAuthoringStatus("已读取请求文件 " +
+          String(file.name || "request.json") +
+          "：点击「校验并执行」发送纯 JSON 只读请求。", "");
+      }).catch(function (err) {
+        var message = "读取请求 JSON 文件失败：" +
+          (err && err.message ? err.message : String(err));
+        authoringSetParseError(message);
+        setAuthoringStatus(message, "error");
+      });
+    });
+    authoringOn("authoringRequestApply", "click", function () {
+      requestAuthoring();
+    });
+    authoringOn("authoringRequestClear", "click", function () {
+      var node = byId("authoringRequestJson");
+      if (node) {
+        node.value = "";
+      }
+      state.authoring.templateText = "";
+      authoringSetParseError("");
+      setAuthoringStatus("已清空请求 JSON：可重新选择预设、载入文件或粘贴请求。", "");
+    });
+    authoringOn("authoringResultExport", "click", authoringExportResult);
+    authoringOn("authoringResultCopy", "click", authoringCopyResult);
+  }
+
+  /* ------------------------------------------------------------------ *
    * 元信息、标签页与初始化
    * ------------------------------------------------------------------ */
 
@@ -10300,6 +11190,8 @@
       renderForm();
     } else if (name === "visual") {
       renderVisualPanel();
+    } else if (name === "authoring") {
+      renderAuthoringPanel();
     }
   }
 
@@ -10340,6 +11232,7 @@
     apiJson("GET", "/api/meta").then(function (meta) {
       state.meta = meta;
       state.project = normalizeProject(meta.project);
+      authoringApplyMeta(meta);
       renderMeta();
       renderProjectInfo();
       return refreshProjectFiles().then(function () {
@@ -10417,6 +11310,7 @@
     bindTabs();
     bindTopFields();
     bindVisualEvents();
+    bindAuthoringEvents();
     var openInput = byId("openFileInput");
     if (openInput) {
       openInput.addEventListener("change", function () {
@@ -10672,6 +11566,7 @@
     bindEvents();
     loadVisualPrefs();
     selectTab("project", false);
+    loadAuthoringPrefs();
     updateDirty();
     renderHistoryInfo();
     renderHistoryList();

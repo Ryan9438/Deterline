@@ -39,6 +39,8 @@
             aria-controls="panel-history" aria-selected="false" tabindex="-1">历史差异</button>
     <button type="button" role="tab" id="tab-visual" data-tab="visual"
             aria-controls="panel-visual" aria-selected="false" tabindex="-1">可视推演</button>
+    <button type="button" role="tab" id="tab-authoring" data-tab="authoring"
+            aria-controls="panel-authoring" aria-selected="false" tabindex="-1">创作流转</button>
     <button type="button" role="tab" id="tab-export" data-tab="export"
             aria-controls="panel-export" aria-selected="false" tabindex="-1">导出回执</button>
   </nav>
@@ -627,6 +629,93 @@
         <p class="hint">
           审核资料包与回执最小记录仅含后端脱敏数据（路径 basename），不包含本机绝对路径；实际操作回前台 CLI，工作台不写盘。
         </p>
+      </div>
+    </section>
+
+    <section id="panel-authoring" class="tab-panel authoring-panel" role="tabpanel"
+             aria-labelledby="tab-authoring" data-panel="authoring" hidden>
+      <h2>创作流转</h2>
+      <p class="hint">
+        统一只读创作请求入口：POST /api/authoring（纯 JSON，schema deterline.author-request/v1），
+        覆盖多文件工程 / 翻译与本地化 / 原创素材三模块共 50 个操作。请求不携带工作台 model、不写盘、
+        不读取真实游戏或存档文件；结果展示结构化摘要与完整 JSON，导出/复制仅针对结果 JSON，
+        写回工程文件请使用「工程」/「导出回执」页的 D02 文件接口。
+      </p>
+
+      <div class="card authoring-toolbar-card">
+        <div class="visual-toolbar-row authoring-toolbar-row">
+          <div class="field">
+            <label for="authoringModule">模块</label>
+            <select id="authoringModule">
+              <option value="project">project · 多文件工程</option>
+              <option value="localization">localization · 翻译与本地化</option>
+              <option value="assets">assets · 原创素材</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="authoringOp">操作（op）</label>
+            <select id="authoringOp"></select>
+          </div>
+          <div class="field authoring-meta-field">
+            <span class="field-label">操作列表与接口</span>
+            <p id="authoringMetaInfo" class="hint authoring-meta-info"
+               aria-live="polite">操作列表加载中…</p>
+          </div>
+        </div>
+        <p id="authoringModelHint" class="hint authoring-model-hint"
+           aria-live="polite">
+          工作台不会自动把 model 注入 authoring 请求；如请求需要 defn_text 等字段，
+          可参考当前模型后粘贴或直接编辑请求 JSON。
+        </p>
+        <div id="authoringStatus" class="authoring-status" role="status"
+             aria-live="polite" aria-atomic="true">选择模块与操作，编辑或选择预设请求 JSON 后点击「校验并执行」。</div>
+        <p id="authoringPresetsLabel" class="field-label">最小请求 JSON 预设（点击填充文本框）</p>
+        <div id="authoringPresets" class="button-row authoring-presets"
+             role="group" aria-label="authoring 请求模板预设"></div>
+      </div>
+
+      <div class="card authoring-request-card">
+        <h3>请求 JSON（纯 JSON 对象，原样作为 POST /api/authoring 请求体）</h3>
+        <div class="toolbar">
+          <div class="field">
+            <label for="authoringRequestFile">载入请求 JSON 文件（读取到下方文本域，不写盘）</label>
+            <input id="authoringRequestFile" type="file" accept=".json,text/json">
+          </div>
+          <div class="field">
+            <span class="field-label">请求控制</span>
+            <div class="button-row authoring-inline-buttons">
+              <button type="button" id="authoringRequestApply">校验并执行</button>
+              <button type="button" id="authoringRequestClear">清空请求</button>
+            </div>
+          </div>
+        </div>
+        <label for="authoringRequestJson">authoring 请求 JSON（可粘贴、从预设填充或载入 .json 文件）</label>
+        <textarea id="authoringRequestJson" rows="12" spellcheck="false"
+                  placeholder='{"schema":"deterline.author-request/v1","module":"project","op":"merge","files":{...}}'></textarea>
+        <p id="authoringRequestParseError" class="visual-parse-error authoring-parse-error"
+           role="alert" aria-live="assertive"></p>
+        <p class="hint">
+          严格 JSON 解析（拒绝 NaN/Infinity 等非有限数值、顶层非对象与超过 2 MB 的请求，与服务端 MAX_BODY 一致）；
+          请求按原样发送，不附加 model；失败时保留服务端返回的 error 与 code。
+        </p>
+      </div>
+
+      <div class="card authoring-result-card">
+        <h3>执行结果</h3>
+        <p class="hint">结构化概览仅显示关键计数 / 诊断 / 错误 / 警告 / 列表前 N 项；完整结果见下方 JSON。</p>
+        <div id="authoringResultSummary" class="authoring-result-summary"
+             aria-live="polite"></div>
+        <label for="authoringResultJson">完整结果 JSON（只读结果；不写本地工程文件）</label>
+        <pre id="authoringResultJson" class="code-block authoring-result-json"
+             tabindex="0"></pre>
+        <p id="authoringResultMeta" class="hint authoring-result-meta"
+           aria-live="polite">尚未执行请求</p>
+        <div class="button-row">
+          <button type="button" id="authoringResultExport">导出结果 JSON</button>
+          <button type="button" id="authoringResultCopy">复制结果 JSON</button>
+        </div>
+        <p id="authoringExportStatus" class="hint authoring-export-status"
+           aria-live="polite"></p>
       </div>
     </section>
 

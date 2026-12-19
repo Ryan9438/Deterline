@@ -1,0 +1,12 @@
+{
+  "schema": "deterline.author-request/v0",
+  "module": "project",
+  "op": "merge",
+  "files": {
+    "project.json": "{\n  \"schema\": \"deterline.author-project/v1\",\n  \"patch_id\": \"det_authoring_sample\",\n  \"flag_id\": 404,\n  \"cjk\": false,\n  \"chapters\": [\n    \"welcome\",\n    \"archive\"\n  ],\n  \"texts\": [\n    \"en\"\n  ],\n  \"assets\": \"assets/catalog.json\"\n}",
+    "chapters/welcome.yaml": "rooms:\n  plaza: room_sample_plaza\nnpcs:\n  greeter:\n    room: plaza\n    object: obj_sample_marker\n    x: 140\n    y: 160\n    range: 60\n    prompt: '* Welcome, traveler.& &         Yes         No      \\C '\n    yes_text: '* Follow the lamps./%%'\n    no_text: '* Rest a moment./%%'\n    once: true\norder:\n  - npc:greeter\n",
+    "chapters/archive.yaml": "rooms:\n  shelf: room_sample_archive\n  reading: room_sample_reading\nnpcs:\n  archivist:\n    room: shelf\n    object: obj_sample_marker\n    x: 150\n    y: 140\n    range: 60\n    prompt: '* The archive sleeps./%%'\n    once: true\ndoors:\n  to_reading:\n    from: shelf\n    to: reading\n    x: 150\n    y: 80\n    spawn_x: 150\n    spawn_y: 190\nstates:\n  persistence: session\n  initial: idle\n  idle:\n  done:\n    enter:\n      npc: archivist\n    require: idle\norder:\n  - npc:archivist\n  - door:to_reading\n",
+    "texts/en.json": "{\n  \"schema\": \"deterline.author-texts/v1\",\n  \"lang\": \"en\",\n  \"entries\": {\n    \"npcs.greeter.prompt\": \"* Welcome, traveler.& &         Yes         No      \\\\C \",\n    \"npcs.greeter.yes_text\": \"* Follow the lamps./%%\",\n    \"npcs.greeter.no_text\": \"* Rest a moment./%%\",\n    \"npcs.archivist.prompt\": \"* The archive sleeps./%%\"\n  }\n}",
+    "assets/catalog.json": "[\n  \"room_sample_plaza\",\n  \"room_sample_archive\",\n  \"room_sample_reading\",\n  \"obj_sample_marker\",\n  \"unused_sample_asset\"\n]"
+  }
+}

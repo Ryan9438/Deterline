@@ -20,7 +20,7 @@ from importlib import resources
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from .. import errors, storyline, transactions, visual
+from .. import authoring, errors, storyline, transactions, visual
 from ..storyline import projection
 from . import core
 
@@ -283,6 +283,16 @@ def _meta_payload(state: WorkbenchState) -> dict:
             "bundle_schema": visual.BUNDLE_SCHEMA,
             "kinds": list(visual.REQUEST_KINDS),
             "views": list(visual.VIEW_KINDS),
+        },
+        "authoring": {
+            "schema": authoring.REQUEST_SCHEMA,
+            "modules": list(authoring.MODULES),
+            "ops": authoring.supported_ops(),
+            "counts": {m: len(ops) for m, ops in authoring.OPS_BY_MODULE.items()},
+            "total_ops": sum(len(o) for o in authoring.OPS_BY_MODULE.values()),
+            "endpoint": "/api/authoring",
+            "read_only": True,
+            "prefs_storage_key": "deterline.workbench.authoring.v1",
         },
         "project": state.describe(),
         "requirements": {
@@ -710,6 +720,9 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             if raw_path == "/api/visual":
                 self._handle_visual()
                 return
+            if raw_path == "/api/authoring":
+                self._handle_authoring()
+                return
             raise _HttpError(404, "未知路径")
         except _HttpError as exc:
             self._send_http_error(exc)
@@ -810,6 +823,34 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             })
             return
         self._send_json(200, {"ok": True, **view})
+
+    def _handle_authoring(self):
+        """纯 JSON 只读统一路由：不物化 model、不读写本地文件、不要求写回头。"""
+        data = self._read_json()
+        try:
+            result = authoring.handle_request(data)
+        except errors.ValidationError as exc:
+            self._send_json(400, {
+                "ok": False,
+                "error": str(exc),
+                "code": getattr(exc, "code", None) or "validation",
+            })
+            return
+        except RecursionError:
+            self._send_json(400, {
+                "ok": False,
+                "error": "authoring 请求或输出嵌套过深，已拒绝",
+                "code": "validation",
+            })
+            return
+        except MemoryError:
+            self._send_json(400, {
+                "ok": False,
+                "error": "authoring 请求或输出过大，已拒绝",
+                "code": "validation",
+            })
+            return
+        self._send_json(200, result)
 
     def _handle_file_get(self, state: WorkbenchState):
         name = self._query_name()

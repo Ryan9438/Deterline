@@ -1,0 +1,201 @@
+{
+  "schema": "deterline.author-request/v1",
+  "module": "localization",
+  "op": "import_table",
+  "defn_text": "schema: deterline.storyline/v2\npatch_id: det_authoring_loc\ncjk: true\nrooms:\n  atelier: room_sample_atelier\n  cellar: room_sample_cellar\nnpcs:\n  painter:\n    room: atelier\n    object: obj_sample_marker\n    x: 120\n    y: 100\n    range: 60\n    prompt: \"* 你好，画师。& 要看看调色板吗？&         Yes         No      \\C \"\n    yes_text: \"* 请跟我来。/%%\"\n    no_text: \"* 那再等等吧。/%%\"\n    once: true\n  lamplighter:\n    room: cellar\n    object: obj_sample_marker\n    x: 180\n    y: 140\n    range: 60\n    prompt: \"* 地窖的灯还亮着，你听见风了吗？/%%\"\n    once: true\norder:\n  - npc:painter\n  - npc:lamplighter\n",
+  "lang": "en",
+  "table": {
+    "schema": "deterline.text-table/v1",
+    "lang": "en",
+    "source_lang": "zh",
+    "patch_id": "det_authoring_loc",
+    "patch_ids": [
+      "det_authoring_loc"
+    ],
+    "chapters": [],
+    "source_sha256": "b0c668e342285be20a4f6325ff6db9073a8496fcca04dd50ea1b68c2c7af3527",
+    "entries": [
+      {
+        "id": "npc:painter:prompt",
+        "npc": "painter",
+        "field": "prompt",
+        "chapter": null,
+        "room": "atelier",
+        "room_name": "room_sample_atelier",
+        "scene": "atelier",
+        "speaker": "painter",
+        "object": "obj_sample_marker",
+        "order_index": 0,
+        "sequence": 0,
+        "lang": "en",
+        "source_lang": "zh",
+        "marks": [
+          {
+            "offset": 8,
+            "sequence": "&",
+            "kind": "newline"
+          },
+          {
+            "offset": 18,
+            "sequence": "&",
+            "kind": "newline"
+          },
+          {
+            "offset": 48,
+            "sequence": "\\C",
+            "kind": "choice"
+          }
+        ],
+        "source": "* 你好，画师。& 要看看调色板吗？&         Yes         No      \\C ",
+        "source_sha256": "13d878f3998e05477cebdae732f6f744a6bb31fe88370f0c483cf207025a7c24",
+        "text": "* Hello, painter.& Care to see the palette?&         Yes         No      \\C ",
+        "context": {
+          "chapter": null,
+          "room": "atelier",
+          "room_name": "room_sample_atelier",
+          "npc": "painter",
+          "field": "prompt",
+          "order_index": 0,
+          "sequence": 0,
+          "prev_id": null,
+          "prev_summary": null,
+          "next_id": "npc:painter:yes_text",
+          "next_summary": "* 请跟我来。"
+        }
+      },
+      {
+        "id": "npc:painter:yes_text",
+        "npc": "painter",
+        "field": "yes_text",
+        "chapter": null,
+        "room": "atelier",
+        "room_name": "room_sample_atelier",
+        "scene": "atelier",
+        "speaker": "painter",
+        "object": "obj_sample_marker",
+        "order_index": 0,
+        "sequence": 1,
+        "lang": "en",
+        "source_lang": "zh",
+        "marks": [
+          {
+            "offset": 7,
+            "sequence": "/%%",
+            "kind": "terminator"
+          }
+        ],
+        "source": "* 请跟我来。/%%",
+        "source_sha256": "2b1caacf8d572db0ddd352360bc40e474385427cf8de0ee3c3429b614716415e",
+        "text": "",
+        "context": {
+          "chapter": null,
+          "room": "atelier",
+          "room_name": "room_sample_atelier",
+          "npc": "painter",
+          "field": "yes_text",
+          "order_index": 0,
+          "sequence": 1,
+          "prev_id": "npc:painter:prompt",
+          "prev_summary": "* 你好，画师。 要看看调色板吗？ Yes No",
+          "next_id": "npc:painter:no_text",
+          "next_summary": "* 那再等等吧。"
+        }
+      },
+      {
+        "id": "npc:painter:no_text",
+        "npc": "painter",
+        "field": "no_text",
+        "chapter": null,
+        "room": "atelier",
+        "room_name": "room_sample_atelier",
+        "scene": "atelier",
+        "speaker": "painter",
+        "object": "obj_sample_marker",
+        "order_index": 0,
+        "sequence": 2,
+        "lang": "en",
+        "source_lang": "zh",
+        "marks": [
+          {
+            "offset": 8,
+            "sequence": "/%%",
+            "kind": "terminator"
+          }
+        ],
+        "source": "* 那再等等吧。/%%",
+        "source_sha256": "5291cd75f1e4d234b367f0afb219b9e72621a9525346b5ee16f16b6257581424",
+        "text": "* Wait a little longer./%%",
+        "context": {
+          "chapter": null,
+          "room": "atelier",
+          "room_name": "room_sample_atelier",
+          "npc": "painter",
+          "field": "no_text",
+          "order_index": 9,
+          "sequence": 2,
+          "prev_id": "npc:painter:prompt",
+          "prev_summary": "* 请跟我来。",
+          "next_id": "npc:lamplighter:prompt",
+          "next_summary": "* 地窖的灯还亮着，你听见风了吗？"
+        }
+      },
+      {
+        "id": "npc:lamplighter:prompt",
+        "npc": "lamplighter",
+        "field": "prompt",
+        "chapter": null,
+        "room": "cellar",
+        "room_name": "room_sample_cellar",
+        "scene": "cellar",
+        "speaker": "lamplighter",
+        "object": "obj_sample_marker",
+        "order_index": 1,
+        "sequence": 3,
+        "lang": "en",
+        "source_lang": "zh",
+        "marks": [
+          {
+            "offset": 17,
+            "sequence": "/%%",
+            "kind": "terminator"
+          }
+        ],
+        "source": "* 地窖的灯还亮着，你听见风了吗？/%%",
+        "source_sha256": "f18eca0a43b4f5a0cfb7d30fb865625fbd137a323d50d5ad23bf13c6e599d2e8",
+        "text": "* The cellar lamp still burns. Did you hear the wind?/%%",
+        "context": {
+          "chapter": null,
+          "room": "cellar",
+          "room_name": "room_sample_cellar",
+          "npc": "lamplighter",
+          "field": "prompt",
+          "order_index": 1,
+          "sequence": 3,
+          "prev_id": "npc:painter:no_text",
+          "prev_summary": "* 那再等等吧。",
+          "next_id": null,
+          "next_summary": null
+        }
+      },
+      {
+        "id": "npc:ghost:prompt",
+        "text": "* Ghost./%%",
+        "lang": "en"
+      }
+    ],
+    "summary": {
+      "entry_count": 4,
+      "npc_count": 2,
+      "chapter_count": 0,
+      "marker_count": 6,
+      "by_field": {
+        "prompt": 2,
+        "yes_text": 1,
+        "no_text": 1
+      }
+    },
+    "ok": true,
+    "module": "localization",
+    "op": "export_table"
+  }
+}

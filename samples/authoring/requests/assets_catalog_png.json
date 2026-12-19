@@ -1,0 +1,35 @@
+{
+  "schema": "deterline.author-request/v1",
+  "module": "assets",
+  "op": "catalog_validate",
+  "catalog": {
+    "assets": [
+      {
+        "id": "spr_sample_hero",
+        "name": "Sample Hero",
+        "kind": "sprite",
+        "file": "sample_hero.png",
+        "license": "CC0-1.0",
+        "purpose": "合成占位主角精灵",
+        "resource_id": "res_spr_sample_hero",
+        "width": 1,
+        "height": 1,
+        "mime": "image/png",
+        "data_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNwAAIAAoUBAVTCeF4AAAAASUVORK5CYII="
+      },
+      {
+        "id": "bg_sample_hall",
+        "name": "Sample Hall",
+        "kind": "background",
+        "file": "sample_hall.png",
+        "license": "CC0-1.0",
+        "purpose": "合成占位大厅底图",
+        "resource_id": "res_bg_sample_hall",
+        "width": 2,
+        "height": 2,
+        "mime": "image/png",
+        "data_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAADklEQVR4nGNwAAMGCAUAFQ4DAdSUe+sAAAAASUVORK5CYII="
+      }
+    ]
+  }
+}

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from . import config, file0, inifile, paths, sandbox, state, transactions, utmt
 from .cmds import cjk, code, dialogue, doctor, door, npc, recovery, room, save_cmds, sprite, verify, visual, workbench
+from .cmds import authoring as cmds_authoring
 from .storyline import commands as storyline
 
 
@@ -111,6 +112,14 @@ def _visual_any(args, parser, target):
     rc = visual.cmd_visual(
         args.value, value2=getattr(args, "value2", None),
         json_out=bool(getattr(args, "json", False)))
+    if rc:
+        sys.exit(rc)
+
+
+def _authoring_any(args, parser, target):
+    # 17 号 D04：创作流转（纯 JSON 请求路由；只读不写盘；不调用 UTMT/游戏）
+    rc = cmds_authoring.cmd_authoring(
+        args.value, json_out=bool(getattr(args, "json", False)))
     if rc:
         sys.exit(rc)
 
@@ -1002,6 +1011,7 @@ COMMANDS = {
     "storyline-start": {"any": _storyline_start_any},
     "workbench": {"any": _workbench_any},
     "visual": {"any": _visual_any},
+    "authoring": {"any": _authoring_any},
 }
 
 # Query commands keep reading the source by default; --sandbox/--workspace select a copy.

@@ -1,0 +1,79 @@
+{
+  "schema": "deterline.author-request/v1",
+  "module": "project",
+  "op": "build_from_three_inputs",
+  "roles": {
+    "schema": "deterline.author-roles/v1",
+    "roles": [
+      {
+        "id": "greeter",
+        "room": "plaza",
+        "object": "obj_sample_marker",
+        "x": 120,
+        "y": 200
+      },
+      {
+        "id": "keeper",
+        "room": "gallery",
+        "object": "obj_sample_marker",
+        "x": 90,
+        "y": 140
+      }
+    ]
+  },
+  "route": {
+    "schema": "deterline.author-route/v1",
+    "patch_id": "det_authoring_three",
+    "flag_id": 405,
+    "cjk": true,
+    "rooms": {
+      "plaza": "room_sample_plaza",
+      "gallery": "room_sample_gallery"
+    },
+    "doors": {
+      "to_gallery": {
+        "from": "plaza",
+        "to": "gallery",
+        "x": 150,
+        "y": 80,
+        "spawn_x": 150,
+        "spawn_y": 190
+      }
+    },
+    "states": {
+      "persistence": "session",
+      "initial": "idle",
+      "idle": null,
+      "greeted": {
+        "enter": {
+          "npc": "greeter",
+          "answer": "yes"
+        },
+        "require": "idle"
+      }
+    }
+  },
+  "lang": {
+    "zh": {
+      "greeter": {
+        "prompt": "* 你好，旅人。& 想四处看看吗？&         Yes         No      \\C ",
+        "yes_text": "* 请随我来。/%%",
+        "no_text": "* 稍作停留也好。/%%"
+      },
+      "keeper": {
+        "prompt": "* 画廊的灯还亮着。/%%"
+      }
+    },
+    "en": {
+      "greeter": {
+        "prompt": "* Hello, traveler.& Care to look around?&         Yes         No      \\C ",
+        "yes_text": "* This way./%%",
+        "no_text": "* Stay a while./%%"
+      },
+      "keeper": {
+        "prompt": "* The gallery lamp still burns./%%"
+      }
+    }
+  },
+  "primary_lang": "zh"
+}

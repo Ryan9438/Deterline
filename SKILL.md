@@ -146,7 +146,7 @@ deterline/
 ## 命令总览
 
 <!-- BEGIN generated:commands (SSOT: scripts/commands.json · python3 tools/gen_docs.py 生成，勿手改) -->
-> 全量 103 个命令 · 版本 2.6.0-rc6 · 由 `scripts/commands.json` 生成（改命令表 → 改 json → `python3 tools/gen_docs.py`）
+> 全量 104 个命令 · 版本 2.6.0-rc6 · 由 `scripts/commands.json` 生成（改命令表 → 改 json → `python3 tools/gen_docs.py`）
 > 验证级别（验收总原则，见 AUDIT_2026-11-07/01-ROADMAP §六）：**static** = 反编译/代码审查 · **sandbox** = 沙箱副本注入实测 · **in-game** = 游戏内启动实测
 
 ### 📁 存档编辑 — --file ini / --file file0，零依赖立即可用
@@ -413,12 +413,13 @@ deterline/
 > ⚠️ `storyline-start`: CJK 依赖缺失仅提示（ASCII 样例可起步），不阻断
 > ⚠️ `storyline-start`: JSON schema deterline.storyline-start/v1（checks/route/ready/next）
 
-### 🧰 作者工作台 — 仅绑定本机回环的本地浏览器工作台（离线演示 / 定义编辑 / 导出 / 写回）
+### 🧰 作者工作台 — 本地作者工作台、可视推演与创作流转（离线演示 / 定义编辑 / 导出 / 写回 / 纯 JSON 创作后端）
 
 | 命令 | 功能 | 验证 |
 |---|---|---|
 | `workbench --value storyline.yaml` | 本地作者工作台（17 号 D02）：仅绑定 127.0.0.1 的浏览器工作台——离线演示/打开定义 YAML/工程根层文件，同源校验、表单编辑、资源选择、离线导出与写回；--value 可选定义 YAML 或工程目录，缺省离线演示；--port 指定端口；Ctrl+C 关闭；不调用 UTMT/不启动游戏 | static |
 | `visual --value request.json --json` | 可视推演（17 号 D03）：纯 JSON 只读视图六种 kind——route（房间图/任务图/图差异）、room（尺寸/视口/触发框/风险/示意或内联 PNG 背景）、session（状态机轨迹/首次分叉）、text（折页/控制序列/字形/选择框）、diff（O7 五类资源+expected 对比+A/B 并排+links）、receipt（build/apply/undo 阶段链+指纹连续性+脱敏备份点），以及 bundle 多视图汇总；--value 可接请求 JSON 或 v2 定义 YAML（默认 route），--value2 可做定义对比或补 defn_text_b；不调用 UTMT、不启动游戏、不读写游戏/存档路径，导出路径字段一律 basename | static |
+| `authoring --value request.json --json` | 创作流转后端（17 号 D04）：纯 JSON 请求路由统一入口——schema deterline.author-request/v1，modules project(16 op)/localization(17 op)/assets(17 op) 共 50 op（多文件工程合并/本地化文本表/素材目录与版本模板批次处理）；--value 读请求 JSON（UTF-8 支持 BOM 剥离、严格 JSON 拒绝 NaN/Infinity/-Infinity、非对象或缺少 schema/module/op 拒绝，不做 YAML 推断）；--json 输出完整结果，人读输出摘要；只读纯内存，不写盘、不调用 UTMT/游戏/存档真实路径 | static |
 
 > ⚠️ `workbench`: --value 缺省 = 离线演示（纯合成模型与资源目录；不读写本地文件也不写盘）
 > ⚠️ `workbench`: --value 指向 YAML 文件 = file 模式（只读写该文件）；指向目录 = project 模式（仅根目录一层普通文件名，拒绝 /、\、..、隐藏点开头）
@@ -439,6 +440,12 @@ deterline/
 > ⚠️ `visual`: CLI --json 失败也输出 {"schema":"deterline.visual/v1","error":...} 且 stderr 安静、exit 1；人读模式失败 stderr 输出 '✗ visual 拒绝: ...'；输入 JSON 拒绝非有限常量；输入文件支持 UTF-8 BOM 剥离
 > ⚠️ `visual`: 工作台 POST /api/visual 支持请求体 model（工作台 v2 模型）替代 defn_text，同源校验非法/v1 返回 400；model 仅适用于 route/room/session/text 与 bundle 顶层缺省，diff/receipt 携带 model 明确 400；bundle 子请求同样规则且深层 bundle/深模型/超深 JSON 返回 400（非 500）；视觉接口只读无需 X-Deterline-Workbench 头
 > ⚠️ `visual`: 工作台「可视推演」SPA：六视图 SVG/列表、高级原始请求 JSON 载入（#visualRequestJson → #visualRequestApply，支持 samples/visual 请求与 bundle 显示）、view 坐标读数、camera_model/empty_box_signature/build_wrap 展示、截图 SVG+identity 与 bundle/阶段最小记录导出；偏好仅存 deterline.workbench.visual.v1；真实浏览器点击/下载/键盘交互为前台待验卡
+> ⚠️ `authoring`: D04 创作流转纯 JSON 请求：schema deterline.author-request/v1；modules project(16 op: merge/source_refs/partial_validate/extract_template/duplicates/diff_projects/compare_versions/check_import_baseline/approval_marks/batch_replace/extract_subproject/template_version_impact/unused_assets/chapter_import_drill/build_from_three_inputs/roundtrip_definition) / localization(17 op: export_table/import_table/merge_translation/diff_export/glossary_check/source_refs/split_notes/separate_notes/runtime_leak_check/fallback_preview/revision_ledger/layout_check/font_check/marker_check/preview_set/asset_demand_report/roundtrip) / assets(17 op: catalog_validate/png_check/replacement_preview/ref_update/missing_source/export_used/unused_list/subproject_scope/diff_assets/change_package/compare_versions/import_baseline/approval_marks/template_impact/chapter_language_import/rebuild_package/batch_replace) 共 50 op
+> ⚠️ `authoring`: --value 指向 authoring 请求 JSON 文件（UTF-8，支持 BOM 剥离；严格 JSON 拒绝 NaN/Infinity/-Infinity；顶层必须为对象且含 schema/module/op；不做 YAML 推断）；路由校验 envelope 后分发到 project/localization/assets 三模块同名 handle_request
+> ⚠️ `authoring`: 只读纯内存后端：不写盘、不调用 UTMT、不启动/读取游戏或存档真实路径；仅 Path.read_text 读取 --value 请求文件；无网络/子进程
+> ⚠️ `authoring`: --json 成功输出 indent=2 allow_nan=False 完整结果；人读模式输出模块/op/schema/ok 与 summary/counts/diagnostics/errors/warnings/items/refs/matches/files 等摘要及关键条目（不整包打印），并提示用 --json 看完整
+> ⚠️ `authoring`: 失败退出码 1：--json 时 stdout 输出 JSON 错误体（ok:false/error/code/schema 且尽量含 module/op 或 request_schema），stderr 安静；人读模式 stderr 输出 '✗ authoring 拒绝: ...'；输入缺失/文件不存在/非 UTF-8/非法 JSON/非有限常量/未知 schema\|module\|op 均拒绝
+> ⚠️ `authoring`: 工作台 POST /api/authoring 同源只读接口 + 工作台「创作流转」tab（tab-authoring/panel-authoring，原始请求 JSON/预设/结果摘要/导出复制；偏好仅存 deterline.workbench.authoring.v1）；本命令不调用真实路径、不改写游戏/存档；CLI 与工作台共用 deterline.authoring.handle_request 路由
 <!-- END generated:commands -->
 
 ## 关键约束与注意事项（手工维护）

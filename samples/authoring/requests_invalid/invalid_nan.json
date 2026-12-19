@@ -1,0 +1,7 @@
+{
+  "schema": "deterline.author-request/v1",
+  "module": "localization",
+  "op": "layout_check",
+  "entries": [{"id": "npc:painter:prompt", "text": "* x/%%"}],
+  "line_width": NaN
+}

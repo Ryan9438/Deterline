@@ -1,0 +1,12 @@
+{
+  "schema": "deterline.author-request/v1",
+  "module": "localization",
+  "op": "marker_check",
+  "entries": [
+    {
+      "id": "npc:painter:prompt",
+      "source": "* 你好& 再见/%%",
+      "text": "* Hello/%%"
+    }
+  ]
+}
