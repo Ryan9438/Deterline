@@ -1,0 +1,188 @@
+"""F04 本地候选清单与交接文档校验（纯本地只读，无网络/子进程/写盘）。
+
+核对 `samples/final/manifest.json` 与当前仓库（版本/计数/关键文件 sha256/样例库存），
+并检查 `CANDIDATE.md`、`samples/final/README.md` 的交接覆盖与隐私/路径卫生。
+"""
+
+import hashlib
+import json
+import re
+import sys
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "scripts"))
+
+from deterline import authoring, errors  # noqa: E402
+
+MANIFEST_PATH = REPO / "samples" / "final" / "manifest.json"
+CANDIDATE = REPO / "CANDIDATE.md"
+FINAL_README = REPO / "samples" / "final" / "README.md"
+AUTHORING_DIR = REPO / "samples" / "authoring"
+
+BASELINE_MD5 = "fc049850856dea4ef1427bbf5653fc47"
+HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+FORBIDDEN_MACHINE = (
+    "/Users/ryan", "/home/ryan", "C:\\Users\\ryan",
+    "Desktop/UT", "cd \"/",
+)
+
+
+def _load_manifest():
+    return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+class FinalCandidateTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.manifest = _load_manifest()
+        cls.candidate = CANDIDATE.read_text(encoding="utf-8")
+        cls.final_readme = FINAL_README.read_text(encoding="utf-8")
+        cls.commands = json.loads(
+            (REPO / "scripts" / "commands.json").read_text(encoding="utf-8"))
+
+    def test_manifest_identity_counts_and_versions(self):
+        m = self.manifest
+        self.assertEqual(m["schema"], "deterline.candidate-manifest/v1")
+        self.assertEqual(m["name"],
+                         "Deterline 17 号本地候选（D04 创作流转收口）")
+        self.assertEqual(m["version"], "2.6.0-rc6")
+        self.assertEqual(m["base_commit"],
+                         "21ef1b1334458f7c1de67e7ae4eaaec162904439")
+        self.assertEqual(m["baseline"]["game_ios_md5"], BASELINE_MD5)
+        self.assertRegex(_sha256(REPO / "CANDIDATE.md"), HEX64_RE)
+        self.assertEqual(
+            m["action_count"], len(self.commands["commands"]))
+        self.assertEqual(m["action_count"], 104)
+        self.assertIn("authoring",
+                      [c["action"] for c in self.commands["commands"]])
+        desc = authoring.describe()
+        self.assertEqual(m["authoring"]["schema"], authoring.REQUEST_SCHEMA)
+        self.assertEqual(m["authoring"]["modules"], list(authoring.MODULES))
+        self.assertEqual(m["authoring"]["counts"], desc["counts"])
+        self.assertEqual(m["authoring"]["total_ops"], desc["total_ops"])
+        self.assertEqual(m["authoring"]["total_ops"], 50)
+        self.assertEqual(m["tests"]["python_total"], 1257)
+        self.assertEqual(m["tests"]["python_repo_skipped"], 6)
+        self.assertEqual(m["tests"]["python_clean_archive_skipped"], 9)
+        self.assertEqual(m["tests"]["d04_python"], 199)
+        self.assertEqual(m["tests"]["final_candidate_python"], 4)
+        self.assertEqual(m["tests"]["node"],
+                         {"authoring": 14, "workbench": 16, "visual": 20})
+        # 错误模块导入路径仍可用且不依赖真实文件
+        with self.assertRaises(errors.ValidationError):
+            authoring.handle_request({
+                "schema": authoring.REQUEST_SCHEMA,
+                "module": "project", "op": "no_such_op"})
+
+    def test_required_files_hashes_and_manifest_consistency(self):
+        m = self.manifest
+        required = m["required_files"]
+        self.assertIsInstance(required, list)
+        self.assertGreaterEqual(len(required), 8)
+        paths = set()
+        for entry in required:
+            rel = entry["path"]
+            self.assertIsInstance(rel, str)
+            self.assertNotIn("..", rel)
+            self.assertNotIn("\\", rel)
+            self.assertNotIn(rel, paths)
+            paths.add(rel)
+            target = REPO / rel
+            self.assertTrue(target.is_file(), f"缺少候选文件 {rel}")
+            self.assertRegex(entry["sha256"], HEX64_RE)
+            self.assertEqual(
+                _sha256(target), entry["sha256"],
+                f"{rel} 的 sha256 与 manifest 不一致")
+        for rel in ("CANDIDATE.md", "samples/final/README.md",
+                    "tests/test_final_candidate.py",
+                    "scripts/commands.json",
+                    "samples/authoring/README.md"):
+            self.assertIn(rel, paths, f"manifest 未登记关键文件 {rel}")
+        # 样例库存与 manifest 一致
+        req_dir = AUTHORING_DIR / "requests"
+        invalid_dir = AUTHORING_DIR / "requests_invalid"
+        self.assertEqual(
+            len(list(req_dir.glob("*.json"))),
+            m["samples"]["authoring_valid_requests"])
+        self.assertEqual(m["samples"]["authoring_valid_requests"], 16)
+        self.assertEqual(
+            len(list(invalid_dir.glob("*.json"))),
+            m["samples"]["authoring_invalid_requests"])
+        self.assertEqual(m["samples"]["authoring_invalid_requests"], 5)
+        self.assertTrue((REPO / "CANDIDATE.md").is_file())
+        self.assertTrue((REPO / "samples" / "final" / "README.md").is_file())
+
+    def test_candidate_docs_cover_handoff_sections_and_samples(self):
+        for token in (
+                "Deterline 本地候选与交接单", "21ef1b1334458f7c1de67e7ae4eaaec162904439",
+                "2.6.0-rc6", "104 action", "50 op", "1257", "skipped=9",
+                "F04.01", "F04.40", "F04.20", "F04.36", "F04.38", "F04.39",
+                "F04.40", "支持矩阵", "升级", "回退", "恢复", "可分享",
+                "私有", "前台", "下一次亲自试玩最小清单", "双席", "干净归档",
+                "真实浏览器", "未验", "待验", "跳过", "阻塞", "B03", "D03",
+                "D04", "E03", "19-17号任务账本.md",
+                "samples/final/manifest.json", "tests/test_final_candidate.py"):
+            self.assertIn(token, self.candidate,
+                          f"CANDIDATE.md 缺少交接要素 {token!r}")
+        # F04.01–F04.40 每个包在映射表中有独立行
+        for number in range(1, 41):
+            package = f"F04.{number:02d}"
+            self.assertIn(f"| {package} |", self.candidate,
+                          f"CANDIDATE.md 缺少 {package} 映射行")
+        # 24 项交付编号在支持矩阵出现
+        for delivery in (
+                "A01", "A02", "A03", "A04", "B01", "B02", "B03", "B04",
+                "C01", "C02", "C03", "C04", "D01", "D02", "D03", "D04",
+                "E01", "E02", "E03", "E04", "F01", "F02", "F03", "F04"):
+            self.assertIn(f"| {delivery} ", self.candidate,
+                          f"CANDIDATE.md 支持矩阵缺少 {delivery}")
+        for token in (
+                "T1", "T2", "clean", "git -C <repo-root> archive", "UTMT_CLI",
+                "prepare.sh", "verify.sh", "undo.sh", "storyline-undo",
+                "recovery-scan", "manifest.json", "skipped=9",
+                BASELINE_MD5, "1257", "104", "authoring"):
+            self.assertIn(token, self.final_readme,
+                          f"samples/final/README.md 缺少可复制要素 {token!r}")
+
+    def test_final_support_matrix_and_no_private_paths(self):
+        m = self.manifest
+        self.assertEqual(m["baseline"]["game_ios_md5"], BASELINE_MD5)
+        self.assertIn("真实浏览器", m["scope_note"])
+        self.assertIn("真实", m["scope_note"])
+        self.assertEqual(
+            m["support_matrix"]["deliveries"], 24)
+        self.assertEqual(m["support_matrix"]["total_packages"], 960)
+        self.assertEqual(
+            m["support_matrix"]["verified_claim"],
+            "本地自动化/沙箱证据齐全；真实浏览器/真实游戏内/跨平台游戏侧待验")
+        # 文档/清单不得含本机用户名或绝对路径；私有数据不入可分享清单
+        for label, text in (("CANDIDATE.md", self.candidate),
+                            ("samples/final/README.md", self.final_readme),
+                            ("manifest.json", MANIFEST_PATH.read_text(
+                                encoding="utf-8"))):
+            for marker in FORBIDDEN_MACHINE:
+                self.assertNotIn(
+                    marker, text,
+                    f"{label} 泄漏本机路径/用户名 {marker!r}")
+        share = m["shareable"]
+        private = m["private_excluded"]
+        self.assertIn("LICENSE", share["license"])
+        self.assertTrue(any("samples/authoring" in item
+                            for item in share["original_synthetic"]))
+        for item in ("game.ios", "file0", "undertale.ini",
+                     "assets/fonts/vendor/", ".deterline/"):
+            self.assertIn(item, private)
+        manifests_text = json.dumps(m, ensure_ascii=False)
+        self.assertNotIn("/Users/", manifests_text)
+        self.assertNotIn("steamapps", manifests_text.lower())
+        self.assertNotIn("file://", manifests_text)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,153 @@
+{
+  "schema": "deterline.candidate-manifest/v1",
+  "name": "Deterline 17 号本地候选（D04 创作流转收口）",
+  "version": "2.6.0-rc6",
+  "base_commit": "21ef1b1334458f7c1de67e7ae4eaaec162904439",
+  "candidate_note": "最终候选提交为包含本 manifest 的提交；完整内外层 SHA 与演练回执见外层 AUDIT_2026-11-07/23-F04最终候选包与交接单-2026-12-19.md 与 CANDIDATE.md §0。",
+  "baseline": {
+    "game_ios_md5": "fc049850856dea4ef1427bbf5653fc47",
+    "game_ios_sha256": "91a8acf1f40bd7c45d0bdb978de55187e7fb2cd76a1e2cda41c078dd44d3565e",
+    "source": "用户自备干净基线副本；本仓库不携带 game.ios/file0/undertale.ini（.gitignore 排除）"
+  },
+  "scope_note": "真实浏览器交互、真实游戏内运行/存读档/CJK 渲染与 Windows/Linux 游戏侧未验；本地模型/CLI/HTTP/静态 UI 与 /tmp UTMT 沙箱证据不等于实机结论；完整待验卡见 CANDIDATE.md §9/§10。",
+  "action_count": 104,
+  "authoring": {
+    "schema": "deterline.author-request/v1",
+    "modules": ["project", "localization", "assets"],
+    "counts": {"project": 16, "localization": 17, "assets": 17},
+    "total_ops": 50
+  },
+  "tests": {
+    "python_total": 1257,
+    "python_repo_skipped": 6,
+    "python_clean_archive_skipped": 9,
+    "d04_python": 199,
+    "final_candidate_python": 4,
+    "node": {"authoring": 14, "workbench": 16, "visual": 20},
+    "note": "仓库检出 1257 OK (skipped=6 为既有 opt-in 环境测试)；干净 git archive 归档 1257 OK (skipped=9，另 3 项因 assets/fonts/vendor 与 Pillow 不入库/不可用而如实跳过)。"
+  },
+  "support_matrix": {
+    "deliveries": 24,
+    "total_packages": 960,
+    "verified_claim": "本地自动化/沙箱证据齐全；真实浏览器/真实游戏内/跨平台游戏侧待验",
+    "matrix_location": "CANDIDATE.md §2（24 交付）与 §4（F04.01–F04.40）；细账见外层 19-17号任务账本.md"
+  },
+  "review": {
+    "d02": "双席 A/B → findings 清偿 da67d15 → 复评 → a2fcc06 清 P3；见 20 实录",
+    "d03": "独立预审 + 双席 A/B（PASS-with-findings / FAIL-with-findings）→ findings 全清 0a14a8a；见 21 实录",
+    "d04": "双席 A PASS-with-findings / B FAIL-with-findings（P1-1 + 5 P2 + 5 P3）→ 全部清偿 21ef1b1；按用户口径小阶段修复未二次交叉审核；见 22 实录 §3",
+    "f04": "主代理自验文档/清单/校验测试；未安排第三席（收尾文档/证据，不改运行时代码）"
+  },
+  "required_files": [
+    {
+      "path": "CANDIDATE.md",
+      "sha256": "ea354fd5f1c680b32d08ea58b7b2b51c675409bdd1dabb4dcc4c2c871120b9e2",
+      "bytes": 33726
+    },
+    {
+      "path": "samples/final/README.md",
+      "sha256": "485d50297c33ca6e87cdb3c1e0ee47ed6d8d9da5d14626da36729843ae43422f",
+      "bytes": 11319
+    },
+    {
+      "path": "tests/test_final_candidate.py",
+      "sha256": "7240de6fcd060f3f8930fc13f25908a31ef7e3c3e25905127791836fe002c6f1",
+      "bytes": 9026
+    },
+    {
+      "path": "scripts/commands.json",
+      "sha256": "e6df5d93970a6863ae81d810a77b2c8faee0c6c8d07c376772fe8a02789f76d0",
+      "bytes": 59691
+    },
+    {
+      "path": "samples/authoring/README.md",
+      "sha256": "f9a6ead43146dbf969aa27c2efce6e0a5e64366f78b7f2a0ec494bc0360b0673",
+      "bytes": 48493
+    },
+    {
+      "path": "samples/authoring/checklist.md",
+      "sha256": "6b82383ca77cd42cd3a15086e6ef31376a47e1de24ddf79286824334a5593678",
+      "bytes": 34967
+    },
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "a1f28adc5e8343dc821a76132af3167b38fd5e55300a7c706b9189cb0d2ab54f",
+      "bytes": 99619
+    },
+    {
+      "path": "README.md",
+      "sha256": "396024bbf939bfbf4d9219d50476f12d938c8f78547adbb447192d1b3ac3e644",
+      "bytes": 57592
+    },
+    {
+      "path": "SKILL.md",
+      "sha256": "db03634f052b4a7288c4a0b2288ab9aa325cd056656587593336cd53cf09ef08",
+      "bytes": 106590
+    },
+    {
+      "path": "COMMANDS.md",
+      "sha256": "6d23017c39983666deceb2129c7f688b3282e095c6eb7d783dafbae67942f864",
+      "bytes": 60395
+    },
+    {
+      "path": "samples/authoring/requests/project_merge.json",
+      "sha256": "7becf8b606dd3016aa6a1d62a7241de447f664dc1d7bb51910d6bb3697512fcf",
+      "bytes": 1871
+    }
+  ],
+  "samples": {
+    "authoring_valid_requests": 16,
+    "authoring_invalid_requests": 5,
+    "authoring_project_ops": 16,
+    "authoring_localization_ops": 17,
+    "authoring_assets_ops": 17,
+    "visual_requests": 11,
+    "visual_fixtures": 6,
+    "projects": ["paper_star", "tide_lamp", "old_station"],
+    "c1_cjk_legs": ["defn_ascii.yaml", "defn_cjk.yaml"],
+    "zhi_x_defs": ["defn_v2_main.yaml", "defn_v2_min.yaml", "defn_v2_notice.yaml"]
+  },
+  "shareable": {
+    "license": "LICENSE（AGPL-3.0）",
+    "original_synthetic": [
+      "samples/authoring/**（16 成功+5 失败 JSON，PNG 为本地生成 1×1/2×2/1×2 纯色占位 base64）",
+      "samples/visual/**（11 请求+6 fixtures；纯合成）",
+      "samples/c1-cjk/**、samples/zhi_x/**、samples/projects/**（原创定义/README/脚本）",
+      "samples/perf/README.md、samples/final/**、CANDIDATE.md、代码/测试/文档"
+    ],
+    "notes": "无真实游戏资源字节；vendor 字体（OFL）需自行下载并核验 md5，不入库；测试只使用 tempfile/合成夹具。"
+  },
+  "private_excluded": [
+    "game.ios",
+    "file0",
+    "undertale.ini",
+    "*.bak*",
+    "*.snap*",
+    ".deterline/",
+    "build/",
+    "cjk_work/",
+    "rooms_scan.json",
+    "assets/fonts/vendor/",
+    ".mimosa/",
+    ".v2c/",
+    "__pycache__/"
+  ],
+  "rehearsal": {
+    "clean_archive_base_commit": "21ef1b1334458f7c1de67e7ae4eaaec162904439",
+    "clean_archive_python": "1253 tests OK (skipped=9)；本候选加入 4 校验测试后预期 1257",
+    "utmt_sandbox_v1_ascii": {
+      "raw": "prepare/verify/undo rc=0；product_sha256 前缀 396d491d；undo 回基线 md5 fc049850856dea4ef1427bbf5653fc47",
+      "edited": "defn_sha256 25e0b433 → d4c87d99；product_sha256 前缀 2145526c；verify/undo rc=0；回基线 md5 fc049850856dea4ef1427bbf5653fc47"
+    },
+    "v2_min": {
+      "plan_semantic_sha256": "4c6c9859f6c66bacef8860c4d679565453b2429722a827482bc05c9a9fbe322b",
+      "product_sha256": "1134eba83893ee8777ab2eb93879e4409751e8ca5afa74f478de732b5164933c",
+      "apply_undo": "rc=0；undo 回基线 md5 fc049850856dea4ef1427bbf5653fc47"
+    },
+    "abnormal": {
+      "authoring_invalid_op": "rc=1；deterline.author-error/v1，code=validation，stderr 空",
+      "storyline_compose_conflict": "rc=1；同房同坐标冲突报告，未生成合并计划"
+    },
+    "note": "全部只写 /tmp 副本；真实 Steam/存档/仓库 game.ios 未写；完整结果见外层 23 与 CANDIDATE.md §3。"
+  }
+}
