@@ -500,7 +500,7 @@
     var code = err && err.code ? String(err.code) : "error";
     var item = el("div", {
       className: "error-item",
-      attrs: {"tabindex": "0", "data-path": field, "data-code": code, "role": "listitem"}
+      attrs: {"tabindex": "0", "data-path": field, "data-code": code, "role": "button"}
     });
     item.appendChild(el("strong", {text: code + (field ? " · " + field : "")}));
     item.appendChild(el("p", {text: err && err.message ? err.message : "校验错误"}));

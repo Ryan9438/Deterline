@@ -127,8 +127,8 @@ a:focus-visible,
   outline-offset: 2px;
 }
 
-/* 隐藏的 file input 经键盘聚焦时，可见焦点环落在关联的 label.file-button 上 */
-label.file-button:has(+ #openFileInput:focus-visible) {
+/* 隐藏的 file input 包裹在 label.file-button 内：input 聚焦时由 :focus-within 在可见按钮上显示焦点环 */
+.file-button:focus-within {
   outline: 3px solid #2f7ea8;
   outline-offset: 2px;
 }

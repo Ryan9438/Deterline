@@ -18,9 +18,10 @@
       <p id="modeStatus" class="mode-status">正在读取工作台信息…</p>
     </div>
     <div class="header-actions" role="group" aria-label="文件与校验操作">
-      <label class="file-button" for="openFileInput">打开本地 YAML</label>
-      <input class="visually-hidden" type="file" id="openFileInput"
-             accept=".yaml,.yml,text/yaml,text/plain">
+      <label class="file-button">打开本地 YAML
+        <input class="visually-hidden" type="file" id="openFileInput"
+               accept=".yaml,.yml,text/yaml,text/plain">
+      </label>
       <button type="button" id="demoButton">载入演示示例</button>
       <button type="button" id="validateButton">同源校验</button>
       <button type="button" id="saveButton" hidden>写回文件</button>
@@ -96,8 +97,9 @@
             <h3>v1 只读 · 迁移预览（v1 → v2）</h3>
             <p id="migrationNotice" class="hint"></p>
             <ul id="migrationWarnings" class="warning-list"></ul>
-            <label for="migrationPreview">迁移预览 YAML</label>
-            <pre id="migrationPreview" class="code-block" tabindex="0"></pre>
+            <span class="field-label" id="migrationPreviewLabel">迁移预览 YAML</span>
+            <pre id="migrationPreview" class="code-block" tabindex="0"
+                 role="group" aria-labelledby="migrationPreviewLabel"></pre>
             <div class="button-row">
               <button type="button" id="downloadMigration">下载迁移预览</button>
             </div>
@@ -622,8 +624,9 @@
            aria-live="polite"></p>
         <div id="visualBundleSummary" class="visual-bundle-summary"
              aria-live="polite"></div>
-        <label for="visualHandoff">CLI 交接文本（占位路径，工作台不执行）</label>
-        <pre id="visualHandoff" class="code-block" tabindex="0">python run.py --action visual --value &lt;request.json&gt; --json</pre>
+        <span class="field-label" id="visualHandoffLabel">CLI 交接文本（占位路径，工作台不执行）</span>
+        <pre id="visualHandoff" class="code-block" tabindex="0"
+             role="group" aria-labelledby="visualHandoffLabel">python run.py --action visual --value &lt;request.json&gt; --json</pre>
         <div class="button-row">
           <button type="button" id="visualCopyHandoff">复制交接命令</button>
         </div>
@@ -706,9 +709,9 @@
         <p class="hint">结构化概览仅显示关键计数 / 诊断 / 错误 / 警告 / 列表前 N 项；完整结果见下方 JSON。</p>
         <div id="authoringResultSummary" class="authoring-result-summary"
              aria-live="polite"></div>
-        <label for="authoringResultJson">完整结果 JSON（只读结果；不写本地工程文件）</label>
+        <span class="field-label" id="authoringResultJsonLabel">完整结果 JSON（只读结果；不写本地工程文件）</span>
         <pre id="authoringResultJson" class="code-block authoring-result-json"
-             tabindex="0"></pre>
+             tabindex="0" role="group" aria-labelledby="authoringResultJsonLabel"></pre>
         <p id="authoringResultMeta" class="hint authoring-result-meta"
            aria-live="polite">尚未执行请求</p>
         <div class="button-row">
@@ -726,8 +729,9 @@
       <div class="grid-two">
         <div class="card">
           <h3>YAML 导出预览</h3>
-          <label for="exportPreview">导出预览（POST /api/export，可被 CLI 回读）</label>
-          <pre id="exportPreview" class="code-block" tabindex="0"></pre>
+          <span class="field-label" id="exportPreviewLabel">导出预览（POST /api/export，可被 CLI 回读）</span>
+          <pre id="exportPreview" class="code-block" tabindex="0"
+               role="group" aria-labelledby="exportPreviewLabel"></pre>
           <div class="button-row">
             <button type="button" id="downloadExport">下载 YAML</button>
             <button type="button" id="copyExport">复制 YAML</button>
@@ -735,9 +739,9 @@
           </div>
           <div id="exportValidation" class="validation-summary"
                aria-live="polite"></div>
-          <h4>前景 CLI 命令交接（占位 &lt;game.ios&gt;）</h4>
+          <h4 id="cliHandoffHeading">前景 CLI 命令交接（占位 &lt;game.ios&gt;）</h4>
           <pre id="cliHandoff" class="code-block" tabindex="0"
-               aria-label="前景 CLI 命令交接"></pre>
+               role="group" aria-labelledby="cliHandoffHeading"></pre>
         </div>
 
         <div class="card">
@@ -752,8 +756,9 @@
           </div>
           <div id="sectionWarnings" class="warning-list" role="status"
                aria-live="polite"></div>
-          <label for="sectionPreview">章节子集预览</label>
-          <pre id="sectionPreview" class="code-block" tabindex="0"></pre>
+          <span class="field-label" id="sectionPreviewLabel">章节子集预览</span>
+          <pre id="sectionPreview" class="code-block" tabindex="0"
+               role="group" aria-labelledby="sectionPreviewLabel"></pre>
 
           <h3>会话 JSON</h3>
           <p class="hint">导出打开工程与选项的可移植会话；导入不合法时不会清空当前工作。</p>

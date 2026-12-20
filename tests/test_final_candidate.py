@@ -86,7 +86,7 @@ class FinalCandidateTest(unittest.TestCase):
         m = self.manifest
         required = m["required_files"]
         self.assertIsInstance(required, list)
-        self.assertGreaterEqual(len(required), 8)
+        self.assertEqual(len(required), 11)
         paths = set()
         for entry in required:
             rel = entry["path"]
@@ -101,6 +101,9 @@ class FinalCandidateTest(unittest.TestCase):
             self.assertEqual(
                 _sha256(target), entry["sha256"],
                 f"{rel} 的 sha256 与 manifest 不一致")
+            self.assertEqual(
+                target.stat().st_size, entry["bytes"],
+                f"{rel} 的 bytes 与 manifest 不一致")
         for rel in ("CANDIDATE.md", "samples/final/README.md",
                     "tests/test_final_candidate.py",
                     "scripts/commands.json",
@@ -128,8 +131,8 @@ class FinalCandidateTest(unittest.TestCase):
                 "F04.40", "支持矩阵", "升级", "回退", "恢复", "可分享",
                 "私有", "前台", "下一次亲自试玩最小清单", "双席", "干净归档",
                 "真实浏览器", "未验", "待验", "跳过", "阻塞", "B03", "D03",
-                "D04", "E03", "19-17号任务账本.md", "2026-12-20",
-                "25-无人工本地复验补充",
+                "D04", "E03", "19-17号任务账本.md", "2026-12-20", "0fb8c4f",
+                "25-无人工本地复验补充", "export-ignore", "focus-within",
                 "samples/final/manifest.json", "tests/test_final_candidate.py"):
             self.assertIn(token, self.candidate,
                           f"CANDIDATE.md 缺少交接要素 {token!r}")
@@ -150,7 +153,8 @@ class FinalCandidateTest(unittest.TestCase):
                 "prepare.sh", "verify.sh", "undo.sh", "storyline-undo",
                 "recovery-scan", "manifest.json", "skipped=9",
                 BASELINE_MD5, "1257", "104", "authoring", "2026-12-20",
-                "25-无人工本地复验补充"):
+                "0fb8c4f", "25-无人工本地复验补充", "export-ignore",
+                "focus-within"):
             self.assertIn(token, self.final_readme,
                           f"samples/final/README.md 缺少可复制要素 {token!r}")
 
@@ -174,24 +178,77 @@ class FinalCandidateTest(unittest.TestCase):
         sup = m["local_supplements"]
         self.assertEqual(sup["date"], "2026-12-20")
         self.assertEqual(
-            sup["clean_archive_with_vendor"]["python_skipped"], 6)
-        self.assertEqual(sup["e03_real_utmt"]["total_dotnet_calls"], 197)
+            m["tests"]["python_clean_archive_skipped_measured_on"],
+            "0fb8c4f")
         self.assertEqual(
-            sup["e03_real_utmt"]["paper_star_product_md5"],
+            m["tests"]["python_clean_archive_with_vendor_skipped_measured_on"],
+            "0fb8c4f")
+        self.assertEqual(
+            sup["clean_archive_no_vendor"],
+            {"source_head": "0fb8c4f", "python_tests": 1257,
+             "python_skipped": 9, "elapsed_s": 49.911})
+        self.assertEqual(
+            sup["clean_archive_with_vendor"]["source_head"], "0fb8c4f")
+        self.assertEqual(
+            sup["clean_archive_with_vendor"]["python_skipped"], 6)
+        e03 = sup["e03_real_utmt"]
+        self.assertEqual(e03["source_head"], "0fb8c4f")
+        self.assertEqual(e03["total_dotnet_calls"], 197)
+        self.assertEqual(e03["calls_archived"], 197)
+        self.assertEqual(e03["mean_call_ms"], 1441.5)
+        self.assertEqual(e03["max_call_ms"], 2402.1)
+        self.assertEqual(e03["checks"], 38)
+        self.assertEqual(e03["failures"], 0)
+        self.assertEqual(
+            e03["paper_star_product_md5"],
             "07c9faa223d9f8d7c260b312ad414e86")
         self.assertEqual(
-            sup["e03_real_utmt"]["zhi_x_semantic_sha256"],
+            e03["zhi_x_semantic_sha256"],
             "23ec31ba73937c70cea07b5cba39cd4ebeef15d50e063ebfd6e07cbfbc580aa7")
-        self.assertEqual(sup["d04_fs_drill"],
-                         {"checks": 48, "failures": 0})
+        self.assertEqual(sup["d04_fs_drill"]["checks"], 48)
+        self.assertEqual(sup["d04_fs_drill"]["failures"], 0)
+        self.assertEqual(
+            sup["d04_fs_drill"]["hash_recheck"]["catalog_png_digest"],
+            "42aa67f995a9d1d66b5cc8e52e9b01ec3dcb61845fb3d0e7a5caf3f3a1f70968")
+        self.assertEqual(
+            sup["d04_fs_drill"]["hash_recheck"]["change_package_sha256"],
+            "843b0b4b252e1d921a1d1342ba081e5d878c82add491b00d1c0c8b1f681e65db")
         self.assertEqual(sup["f04_drills"]["install_checks"], 28)
+        self.assertEqual(sup["f04_drills"]["install_failures"], 0)
+        self.assertTrue(sup["f04_drills"]["install_fake_home_only"])
         self.assertEqual(sup["f04_drills"]["migration_checks"], 22)
-        self.assertEqual(sup["browser_a11y_perf"]["checks"], 41)
-        self.assertEqual(sup["browser_a11y_perf"]["failures"], 0)
+        self.assertEqual(sup["f04_drills"]["migration_failures"], 0)
+        self.assertFalse(sup["f04_drills"]["migration_fake_home_only"])
+        a11y = sup["browser_a11y_perf"]
+        self.assertEqual(a11y["checks"], 41)
+        self.assertEqual(a11y["failures"], 0)
+        self.assertEqual(a11y["render_range_ms"], {"min": 1.1, "max": 2.7})
+        axz = sup["ax_zoom_recheck"]
+        self.assertEqual(axz["checks"], 18)
+        self.assertEqual(axz["failures"], 0)
+        self.assertEqual(axz["ax_focusable"], 155)
+        self.assertEqual(axz["ax_focusable_unnamed"], 0)
+        self.assertEqual(axz["pre_named"], "6/6")
+        self.assertEqual(axz["prefix_repro_commit"], "023c6c7")
+        self.assertEqual(axz["prefix_repro_checks"], 2)
+        self.assertEqual(axz["prefix_repro_failures"], 0)
         self.assertIn("25-无人工本地复验补充", sup["record"])
-        self.assertTrue(sup["a11y_fixes"])
+        self.assertIn("25-无人工本地复验补充", m["candidate_note"])
+        self.assertIn("2026-12-20", m["scope_note"])
+        self.assertIn("local_supplements_review", m["review"])
+        expected_fixes = [
+            "`role=\"group\"` + `aria-labelledby`",
+            "`label.file-button`",
+            "`.file-button:focus-within`",
+            "`role` 由无效 `listitem` 改 `button`",
+            "`export-ignore`",
+        ]
+        self.assertEqual(sup["a11y_fixes"], expected_fixes)
         for fix in sup["a11y_fixes"]:
             self.assertIn(fix, self.candidate)
+        self.assertIn("AUDIT_2026-11-07/", m["private_excluded"])
+        gitattributes = (REPO / ".gitattributes").read_text(encoding="utf-8")
+        self.assertIn("AUDIT_2026-11-07/ export-ignore", gitattributes)
         # 文档/清单不得含本机用户名或绝对路径；私有数据不入可分享清单
         for label, text in (("CANDIDATE.md", self.candidate),
                             ("samples/final/README.md", self.final_readme),

@@ -12,6 +12,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from html.parser import HTMLParser
 from pathlib import Path
 import http.client
 
@@ -878,15 +879,81 @@ class TestHttpDemoBoundary(_ServerMixin, unittest.TestCase):
             self.port, "/static/index.html")
         self.assertEqual(status, 200)
         index_text = index_raw.decode("utf-8")
-        self.assertIn('id="cliHandoff"', index_text)
-        self.assertIn('aria-label="前景 CLI 命令交接"', index_text)
         status, _headers, _payload, css_raw = _http(
             self.port, "/static/style.css")
         self.assertEqual(status, 200)
         css_text = css_raw.decode("utf-8")
+        css_norm = " ".join(css_text.split())
         self.assertIn(
-            "label.file-button:has(+ #openFileInput:focus-visible)", css_text)
-        self.assertIn("outline: 3px solid #2f7ea8", css_text)
+            ".file-button:focus-within { outline: 3px solid #2f7ea8; "
+            "outline-offset: 2px; }", css_norm)
+        self.assertNotIn(":has(+ #openFileInput", css_text)
+
+        class _IndexParser(HTMLParser):
+            VOID = {"area", "base", "br", "col", "embed", "hr", "img",
+                    "input", "link", "meta", "param", "source", "track",
+                    "wbr"}
+
+            def __init__(self):
+                super().__init__()
+                self.nodes = {}
+                self.stack = []
+
+            def handle_starttag(self, tag, attrs):
+                attrd = dict(attrs)
+                node = {"tag": tag, "attrs": attrd, "text": "",
+                        "parent": self.stack[-1] if self.stack else None}
+                if "id" in attrd:
+                    self.nodes[attrd["id"]] = node
+                if tag not in self.VOID:
+                    self.stack.append(node)
+
+            def handle_data(self, data):
+                if self.stack:
+                    self.stack[-1]["text"] += data
+
+            def handle_endtag(self, tag):
+                if tag in self.VOID:
+                    return
+                for index in range(len(self.stack) - 1, -1, -1):
+                    if self.stack[index]["tag"] == tag:
+                        del self.stack[index:]
+                        return
+
+        parser = _IndexParser()
+        parser.feed(index_text)
+        pre_ids = ("migrationPreview", "visualHandoff",
+                   "authoringResultJson", "exportPreview",
+                   "cliHandoff", "sectionPreview")
+        for pre_id in pre_ids:
+            node = parser.nodes.get(pre_id)
+            self.assertIsNotNone(node, pre_id)
+            self.assertEqual(node["tag"], "pre", pre_id)
+            self.assertEqual(node["attrs"].get("tabindex"), "0", pre_id)
+            self.assertEqual(node["attrs"].get("role"), "group", pre_id)
+            labelled = node["attrs"].get("aria-labelledby", "")
+            self.assertTrue(labelled, f"{pre_id} 缺少 aria-labelledby")
+            target = parser.nodes.get(labelled)
+            self.assertIsNotNone(target, f"{pre_id} -> {labelled}")
+            self.assertTrue(target["text"].strip(), labelled)
+        cli = parser.nodes["cliHandoff"]
+        self.assertNotIn("aria-label", cli["attrs"])
+        heading = parser.nodes.get(cli["attrs"].get("aria-labelledby"))
+        self.assertEqual(heading["tag"], "h4")
+        self.assertIn("前景 CLI 命令交接", heading["text"])
+        file_input = parser.nodes.get("openFileInput")
+        self.assertIsNotNone(file_input)
+        parent = file_input.get("parent")
+        self.assertIsNotNone(parent)
+        self.assertEqual(parent["tag"], "label")
+        self.assertIn("file-button", parent["attrs"].get("class", "").split())
+        self.assertIn("打开本地 YAML", parent["text"])
+        status, _headers, _payload, app_raw = _http(
+            self.port, "/static/app.js")
+        self.assertEqual(status, 200)
+        app_text = app_raw.decode("utf-8")
+        self.assertIn('"role": "button"', app_text)
+        self.assertNotIn('"role": "listitem"', app_text)
         for name in ("index.html", "style.css", "model.js", "app.js"):
             status, headers, _payload, raw = _http(self.port, "/static/" + name)
             self.assertEqual(status, 200, name)
