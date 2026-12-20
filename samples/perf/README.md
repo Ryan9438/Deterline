@@ -84,3 +84,10 @@ PYTHONPATH=scripts /opt/homebrew/bin/python3 -m unittest tests.test_perf -v
    `outputs_identical`/`baseline_sha256 == optimized_sha256`。
 7. 真实 UTMT/浏览器项：`entries.real_utmt` 仅探测；如 `available=false`，按
    `steps` 到前台可见会话执行，勿把 `simulated`/`pure-model` 数字当成真实构建。
+
+## 本地外部补充实测（2026-12-20，不改 perf 报告口径）
+
+`deterline.perf` 仍保持纯本地/不调用外部进程；以下为不依赖人工的本地沙箱/浏览器补充证据（详见外层 `AUDIT_2026-11-07/25-无人工本地复验补充-2026-12-20.md` 与 `evidence/local-supplements-2026-12-20/`）：
+
+- **真实 UTMT 沙箱**（`/tmp` 副本；clean archive + vendor 字体 + Pillow/numpy venv；dotnet 10.0.301）：`paper_star`（cjk=true，3 房/4 门/4 NPC）plan 26.3 s / build 109.6 s（`product md5 07c9faa2…`，对 `samples/projects/paper_star/README.md`）/ apply 预览 0.12 s / commit 0.43 s / diff 3.8 s（68 处）/ recovery 0 / undo 0.30 s 回基线；`zhi_x/defn_v2_main`（cjk=true）plan 21.0 s / build 95.7 s / undo 0.34 s 回基线（semantic `23ec31ba…` 与 README 一致）；`c1-cjk` CJK `prepare/verify/undo` 37.4 s / 4.2 s / 0.75 s。PATH 前置 dotnet wrapper 记录 **197 次** UTMT `load -s` 调用（paper_star plan 20/build 69、zhi_x 18/61、c1 prepare 23、diff/verify 2、apply/undo 0 次纯文件事务），单次均值 1.4 s、最大 2.6 s。对应 E03.05/13/14/38 的真实环境补充：E03.13 批量最小范围 = 单次构建内多次 UTMT 脚本串联 + 一次事务提交（apply/undo 零 UTMT）；E03.14 逐调用计时来自外部 wrapper（构建/应用回执本身不含 duration 字段，如实披露）。
+- **真实 Chrome 159 headless + Playwright（1280×900）**：六视图 + diff/receipt 共 7 个样例请求上报渲染 1.0–2.7 ms（点击→结果可见 60–79 ms，含 harness 开销）；合成 31 房 route 渲染 3.6 ms（点击→可见 68.4 ms），键盘 33 停靠到达首节点并可 Enter 定位 `rooms.r01`；长文本 1.2 ms；`authoring project_merge` 点击→结果 62.5 ms（5,458 字符）；in-flight 状态文本可见且键盘可响应（无显式中止按钮，登记为后续增强）。跨硬件、60fps 重采样、双轴横滚、多 NPC 捕获与真实游戏内/跨平台仍待验。

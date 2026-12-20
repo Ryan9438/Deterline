@@ -1,10 +1,10 @@
 # Deterline 17 号本地候选 · 验收 / 重建 / 交接准备文件（F04.09 / F04.10 / F04.27 / F04.36）
 
-本目录是最终候选的可复制验收入口：所有命令以仓库根为起点，临时目录放 `/tmp`（或用户自选 `<work-dir>`），**不写仓库跟踪文件、不写真实 Steam/存档、不调用游戏**。实际本机干净归档实测结果见仓库根 `CANDIDATE.md` §3 与工作区外层 `AUDIT_2026-11-07/23-F04最终候选包与交接单-2026-12-19.md`；2026-12-19 真实浏览器复验修订见外层 `AUDIT_2026-11-07/24-工作台真实浏览器E2E复验-2026-12-19.md`；本文件只给出可复制步骤与预期出口。
+本目录是最终候选的可复制验收入口：所有命令以仓库根为起点，临时目录放 `/tmp`（或用户自选 `<work-dir>`），**不写仓库跟踪文件、不写真实 Steam/存档、不调用游戏**。实际本机干净归档实测结果见仓库根 `CANDIDATE.md` §3 与工作区外层 `AUDIT_2026-11-07/23-F04最终候选包与交接单-2026-12-19.md`；2026-12-19 真实浏览器复验修订见外层 `AUDIT_2026-11-07/24-工作台真实浏览器E2E复验-2026-12-19.md`；2026-12-20 无人工本地补充复验（真实 UTMT 沙箱 CJK/F03 全链、真实 Chrome a11y/渲染扫描、D04/F04 本地演练、2 处 a11y 修复）见外层 `AUDIT_2026-11-07/25-无人工本地复验补充-2026-12-20.md`；本文件只给出可复制步骤与预期出口。
 
 ## 1. 先决条件与候选身份
 
-- 仓库根：`<repo-root>`（`CANDIDATE.md` 所在目录）；提交：D04 `21ef1b1` + F04 候选文档/清单/校验提交（历史冻结 `a825c5a`，见外层 23）+ 2026-12-19 真实浏览器复验修订（当前候选 SHA 见外层 24）。
+- 仓库根：`<repo-root>`（`CANDIDATE.md` 所在目录）；提交：D04 `21ef1b1` + F04 候选文档/清单/校验提交（历史冻结 `a825c5a`，见外层 23）+ 2026-12-19 真实浏览器复验修订（外层 24）+ 2026-12-20 无人工本地补充复验修订（当前候选 SHA 见外层 25）。
 - Python：`/opt/homebrew/bin/python3`（3.14.5；纯标准库测试可其他 ≥3.10，但 golden/环境声明以 3.14 为准）；Node v24.21（仅前端纯函数测试）。
 - 真实游戏基线（仅当跑 UTMT 沙箱/实机时需要用户自备）：`game.ios` md5 必须为 `fc049850856dea4ef1427bbf5653fc47`；候选仓库**不携带** game.ios/存档/vendor 字体。
 - UTMT 沙箱可选：`export UTMT_CLI="$HOME/UndertaleModTool/UndertaleModCli/bin/Release/net10.0/UndertaleModCli.dll"`、`export PATH="/opt/homebrew/bin:$PATH"`、dotnet 10；`DL_PYTHON=/opt/homebrew/bin/python3`。无 UTMT 时全部纯模型/CLI/HTTP/Node/静态检查仍可执行，只跳过 UTMT 沙箱步骤。
@@ -106,7 +106,7 @@ md5 -q "$T2/run_v2/game.ios"         # 期望回到 fc049850...
 
 预期出口（2026-12-19 干净归档实测口径）：T1 `1257 tests OK (skipped=9)`；`gen_docs` 逐字节一致；Node 14/16/20；候选校验 4 OK；正常 CLI rc=0 `ok:true`/schema `deterline.author-project-merge/v1`，异常 CLI rc=1 中文错误信封/stderr 空；T2 3a/3b `prepare/verify/undo` 均 rc=0、verify `findings: 0`（O7 剩余 2 条为已知声明内副作用）、`game.ios` 回到 md5 基线；3c 四步 rc=0、apply `after_sha256==product_sha256`、undo `undo_after_sha256` 回基线。
 
-> 说明：干净归档 `skipped=9` 中多出的 3 项来自 `assets/fonts/vendor/`（OFL 不入库）和 Pillow 相关测试的诚实 skip；仓库检出含本地 vendor 资产时 `skipped=6`。若缺少 `UTMT_CLI`/dotnet/`game.ios`，T2 的 UTMT 步骤会明确失败/跳过，T1 纯模型验收仍应全绿；不要伪造 UTMT 产物或把跳过说成通过。
+> 说明：干净归档 `skipped=9` 中多出的 3 项来自 `assets/fonts/vendor/`（OFL 不入库）和 Pillow 相关测试的诚实 skip；仓库检出含本地 vendor 资产时 `skipped=6`。**2026-12-20 实测**：在 `/tmp` 干净归档复制 `assets/fonts/vendor/`（`zh_hans` md5 `0349f9f173558216daa5a9579537da8a`）并用 venv（Pillow 13.0.0 + numpy 2.5.5）运行，全量为 **1257 tests OK (skipped=6)**。若缺少 `UTMT_CLI`/dotnet/`game.ios`，T2 的 UTMT 步骤会明确失败/跳过，T1 纯模型验收仍应全绿；不要伪造 UTMT 产物或把跳过说成通过。
 
 ## 4. 升级/迁移、回退与历史问题重放
 
@@ -133,4 +133,15 @@ PYTHONPATH=scripts /opt/homebrew/bin/python3 -m unittest tests.test_final_candid
 # 样例/文档无本机用户名/绝对路径、无真实 Steam/game 数据（tests 自动断言；另 grep 抽查）
 ```
 
-`tests/test_final_candidate.py` 按 `samples/final/manifest.json` 核对关键文件 sha256 与计数；任何修改关键文档/清单后需重新生成 manifest 哈希并复跑该测试。`CANDIDATE.md` §10 为前台/实机一页卡与下一次试玩最小清单；真实 Chrome 自动化浏览器 E2E 已于 2026-12-19 通过（visual 281 / authoring 342 检查，见外层 24）；人工/辅助技术浏览器、真实游戏内与跨平台仍为待验卡（见 §9 与 22 实录）。
+`tests/test_final_candidate.py` 按 `samples/final/manifest.json` 核对关键文件 sha256 与计数；任何修改关键文档/清单后需重新生成 manifest 哈希并复跑该测试。`CANDIDATE.md` §10 为前台/实机一页卡与下一次试玩最小清单；真实 Chrome 自动化浏览器 E2E 已于 2026-12-19 通过（visual 281 / authoring 342 检查，见外层 24）；2026-12-20 无人工本地补充复验已完成并修复 2 处工作台 a11y 缺陷（见外层 25）；人工/辅助技术浏览器、真实游戏内与跨平台仍为待验卡（见 `CANDIDATE.md` §9 与 22/24/25 实录）。
+
+## 6. 2026-12-20 无人工本地补充（可复跑摘要）
+
+全部在 `/tmp` 副本/假 HOME 运行，不写真实 Steam/存档/仓库 `game.ios`；完整记录与证据见外层 `AUDIT_2026-11-07/25-无人工本地复验补充-2026-12-20.md` 与 `evidence/local-supplements-2026-12-20/`。
+
+| 项 | 复跑入口 | 实测结果 |
+|---|---|---|
+| 干净归档 + vendor + Pillow/numpy | 同 §3 T1，复制 `assets/fonts/vendor/fusion-pixel-12px` 到归档并 `DL_PYTHON=<venv>/bin/python`（Pillow+numpy） | **1257 tests OK (skipped=6)**；`c1-cjk` CJK `prepare/verify/undo` rc=0、回基线 md5 |
+| 真实 UTMT 沙箱 F03/多房 CJK | `/opt/homebrew/bin/python3 run.py --action storyline-{plan,build,apply,undo} --value samples/projects/paper_star/defn.yaml --workspace ps_e03 --dir <tmp>/game.ios`（cjk=true 需 venv + vendor） | `paper_star` 产物 md5 `07c9faa2…`（README 一致）、`zhi_x main` semantic `23ec31ba…`（README 一致）；apply/undo 回基线；197 次 dotnet 调用均值 1.4s |
+| 真实 Chrome a11y/渲染扫描 | `python3 run.py --action workbench --value samples/projects/paper_star --port 8765` + Chrome 159 headless/Playwright（会话内 `/tmp` harness，不进仓库） | 41/41 检查通过（对比度 0 失败、112/112 控件有名、焦点环全部可见、31 房渲染 3.6ms）；修复 `#cliHandoff` 与隐藏 file input 焦点环 |
+| D04 实目录副本 / F04 安装迁移 | 会话内 `/tmp` drill（见外层 25） | D04 48/48；install 28/28；migration 22/22 |

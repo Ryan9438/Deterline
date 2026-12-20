@@ -523,7 +523,7 @@ cd "<repo-root>"   # 替换为实际检出的仓库根目录（如 /path/to/Dete
 ## 6. 自动化证据与签收表
 
 - [ ] 运行 §3 命令并记录实际输出/test 数；确认 `tests.test_authoring_samples tests.test_o2_step1` 全绿。
-- [ ] 声明：自动化证据覆盖核心路由、CLI、HTTP 进程内冒烟、样例 JSON、文档一致性 + 2026-12-19 真实 Chrome 自动化 E2E（342 项检查；外层 24）；**人工/辅助技术前台复验未做，未做任何真实存档/Steam/`game.ios`/UTMT 操作**；下列签收由执行者如实填写（自动化结果已填入）。
+- [ ] 声明：自动化证据覆盖核心路由、CLI、HTTP 进程内冒烟、样例 JSON、文档一致性 + 2026-12-19 真实 Chrome 自动化 E2E（342 项检查；外层 24）+ 2026-12-20 真实 Chrome 自动化对比度/焦点顺序/ARIA/渲染性能补充（41 项检查 0 失败；外层 25）；**人工/辅助技术前台复验未做，未做任何真实存档/Steam/`game.ios`/UTMT 操作**；下列签收由执行者如实填写（自动化结果已填入）。
 
 | 项目 | 记录 |
 | --- | --- |
@@ -538,4 +538,5 @@ cd "<repo-root>"   # 替换为实际检出的仓库根目录（如 /path/to/Dete
 | 清理结果（临时目录删除、工作台关闭、样例文件数 23、无真实文件触碰） | 临时目录 `/tmp/e2e_workbench` 与示例临时文件收尾清理；工作台 8765 停止；样例 23 文件未改；`defn.yaml` 哈希不变 |
 | `tests.test_authoring_samples` + `tests.test_o2_step1` 实际测试数与结论 | 既有 18 tests + o2_step1 全绿；本批复跑全套 1257 OK skipped=6（见外层 24 复验记录） |
 | 其他模块测试/偏差备注（`test_localization` 49 项通过） | D04 199 tests + Node 14；`test_workbench` 65 OK（含新增 favicon 断言） |
-| 结论（通过/有条件通过/未通过） | 自动化真实浏览器：通过（342/342）；人工/AT 前台复验：保留待验 |
+| 自动化补充 2026-12-20（对比度/焦点顺序/ARIA/渲染；外层 25） | Chrome 159 headless：对比度 0 失败（authoring 42 节点最低 6.51、结果态 77 节点最低 6.51）；Tab 19 停靠焦点环全部可见；`project merge` 点击→结果 62.5 ms（结果 5,458 字符）；修复 `#cliHandoff` 无 `aria-label` 与隐藏 file input 焦点环；console/page error 0、无外部请求；人工/AT 复验待验 |
+| 结论（通过/有条件通过/未通过） | 自动化真实浏览器：通过（342/342）；自动化 a11y/渲染补充：通过（41/41）；人工/AT 前台复验：保留待验 |

@@ -12,15 +12,17 @@
 | 版本链 | `2.6.0-rc6`（不改既有版本号/tag） |
 | 命令面 | **104 action**（`scripts/commands.json` 为 SSOT；`authoring` 为 D04 新增；帮助 golden 同步） |
 | 创作流转 | 3 模块 **50 op**：project 16 / localization 17 / assets 17（`authoring.describe()` 实测） |
-| 自动化测试 | 仓库检出 **1257 tests OK (skipped=6 为既有 opt-in 环境测试)**；干净 `git archive` 归档 **1257 OK (skipped=9，另 3 项因 vendor 字体/Pillow 资产不入库如实跳过)**；Node **14+16+20** |
+| 自动化测试 | 仓库检出 **1257 tests OK (skipped=6 为既有 opt-in 环境测试)**；干净 `git archive` 归档 **1257 OK (skipped=9，另 3 项因 vendor 字体/Pillow 资产不入库如实跳过；2026-12-20 补齐 vendor 字体 + Pillow/numpy 后为 1257 OK (skipped=6))**；Node **14+16+20** |
 | 发布自检 | 仓库检出 `python3 tools/release_check.py` 全量通过（clean tree/版本链/gen_docs/goldens/104 action/分发抽检/install --check/全量单测） |
 | 真实基线 | 用户自备 `game.ios` md5 必须为 `fc049850856dea4ef1427bbf5653fc47`；本批仅操作 `/tmp` 副本，真实 Steam/存档/仓库 `game.ios` 未写 |
 | 许可证/可分享范围 | 仓库代码/文档 AGPL-3.0；样例定义/JSON/PNG 为原创合成；游戏数据、存档、vendor 字体不入库（见 §7） |
-| 支持范围声明 | 本地模型/CLI/HTTP/静态 UI/真实浏览器自动化 E2E（Chrome 159 + Playwright，visual 281 / authoring 342 检查，2026-12-19）/UTMT 沙箱全链已验；**人工逐项浏览器/辅助技术、真实游戏内渲染/走位/存读档、Windows/Linux 游戏侧未验**（§6/§9） |
+| 支持范围声明 | 本地模型/CLI/HTTP/静态 UI/真实浏览器自动化 E2E（Chrome 159 + Playwright，visual 281 / authoring 342 检查，2026-12-19）/UTMT 沙箱全链已验；**2026-12-20 本地补充**：真实 UTMT 沙箱 `paper_star`/`zhi_x main`/`c1-cjk` 全链、真实 Chrome 自动化可访问性/渲染性能扫描、D04 实目录副本与 F04 安装/迁移演练（外层 25）已做；**人工逐项浏览器/辅助技术、真实游戏内渲染/走位/存读档、Windows/Linux 游戏侧与跨硬件/60fps 未验**（§6/§9） |
 
 候选物清单：`CANDIDATE.md`（本页）、`samples/final/README.md`（可复制验收/重建/演练步骤）、`samples/final/manifest.json`（机器可读身份/计数/关键文件 sha256）、`tests/test_final_candidate.py`（候选清单校验测试）。复建入口：`samples/final/README.md` §1–§3。
 
 > 2026-12-19 复验修订：真实 Chrome 自动化 E2E 覆盖 `tab-visual`（281 检查）与 `tab-authoring`（342 检查）全部通过；修复页面加载时 `/favicon.ico` 404 的控制台资源报错（`index.html` 内联 data URI 图标 + 回归断言）。当前候选以外层 24 记录的提交与候选归档为准；历史冻结 `a825c5a` 保留于外层 23 记录。
+>
+> 2026-12-20 本地补充复验：完成所有无需人工参与的剩余本地项（真实 UTMT 沙箱多房/CJK 全链与调用计时、真实 Chrome 自动化可访问性/渲染性能扫描、D04 实目录副本、F04 安装/迁移演练），并修复自动扫描发现的 2 处工作台可访问性缺陷（`#cliHandoff` 补 `aria-label`；隐藏 file input 聚焦时通过可见焦点环落在 `label.file-button`）。人工/辅助技术、真实游戏内、跨平台/跨硬件仍为待验卡；详见外层 `AUDIT_2026-11-07/25-无人工本地复验补充-2026-12-20.md`。
 
 ## 1. 入口选择（F04.21 / F04.23 / F04.34）
 
@@ -58,16 +60,16 @@
 | C03 补丁组合 | 部分验证 | `storyline-compose`/`storyline-build --value2` | 所有权七类/冲突表/组合；升级/卸载整组未全做 |
 | C04 工程包 | 部分验证 | `storyline-pack`/D04 `project` 多文件 | 可重建包；锁文件/完整导入工作流未全做 |
 | D01 作者 CLI | 部分验证 | 104 action（`run.py --action ...`） | `test_dispatch_coverage`/goldens；批量/安静模式等未做 |
-| D02 工作台 | 部分验证 | `workbench`（仅 127.0.0.1）+ SPA | HTTP/SPA 静态/Node/回环测试 + 真实 Chrome 自动化 E2E 基础页（2026-12-19，外层 24）；人工/AT 交互待验 |
-| D03 可视推演 | 部分验证 | `visual` 六视图+bundle、`tab-visual` | 194 tests+Node 20+16+21；真实 Chrome E2E 281 检查（六视图/原始请求/导出/键盘/窄屏/31 节点 177ms）；人工/AT 待验 |
-| D04 创作流转 | 部分验证 | `authoring` 50 op、`tab-authoring`、`samples/authoring` | 199 Python+Node14（本候选再 +4 校验测试）；真实 Chrome E2E 342 检查（16 成功/5 失败/导出/剪贴板/偏好/2MB）；人工/AT 待验 |
+| D02 工作台 | 部分验证 | `workbench`（仅 127.0.0.1）+ SPA | HTTP/SPA 静态/Node/回环测试 + 真实 Chrome 自动化 E2E 基础页（2026-12-19，外层 24）；2026-12-20 自动化对比度/焦点顺序/ARIA 扫描 0 失败并修复 2 处 a11y 缺陷（外层 25）；人工/AT 交互待验 |
+| D03 可视推演 | 部分验证 | `visual` 六视图+bundle、`tab-visual` | 194 tests+Node 20+16+21；真实 Chrome E2E 281 检查（六视图/原始请求/导出/键盘/窄屏/31 节点 177ms）；2026-12-20 自动化对比度/键盘/渲染性能补充（31 房 3.6ms）已跑（外层 25）；人工/AT 待验 |
+| D04 创作流转 | 部分验证 | `authoring` 50 op、`tab-authoring`、`samples/authoring` | 199 Python+Node14（本候选再 +4 校验测试）；真实 Chrome E2E 342 检查（16 成功/5 失败/导出/剪贴板/偏好/2MB）；2026-12-20 自动化对比度/键盘/渲染补充与 /tmp 实目录副本 48/48 演练已做（外层 25）；人工/AT 待验 |
 | E01 验收台 | 部分验证 | `release_check`、全套 unittest、候选校验 | 本地自动化/证据清单；机器验收矩阵未全做 |
 | E02 本地兼容 | 部分验证 | 版本链/平台矩阵/help goldens | macOS+Python3.14.5 实证；跨版本/Windows/Linux 游戏侧待验 |
-| E03 性能基准 | 部分验证 | `PYTHONPATH=scripts python3 -m deterline.perf` | 纯模型/合成基准 22 tests；真实 UTMT/浏览器/跨硬件待验 |
-| E04 本地分发 | 部分验证 | `run.py`/`install.py`/`release_check`/清单 | 干净归档复跑；库 API/完整打包未全做 |
+| E03 性能基准 | 部分验证 | `PYTHONPATH=scripts python3 -m deterline.perf` | 纯模型/合成基准 22 tests；2026-12-20 本地补充：真实 UTMT 沙箱 C1/F03 计时与 197 次调用 + 真实 Chrome 渲染/键盘/进度自动化（外层 25）；跨硬件/60fps/双轴横滚/多 NPC 实机待验 |
+| E04 本地分发 | 部分验证 | `run.py`/`install.py`/`release_check`/清单 | 干净归档复跑；2026-12-20 安装/卸载/中断修复演练 28/28（假 HOME）与迁移演练 22/22（/tmp 副本）；库 API/完整打包未全做 |
 | F01 房间场景 | 部分验证 | 门/房间命令、`storyline-geometry`、`samples/projects` | 门/房间/叠层样例；视差/实机布局待验 |
 | F02 玩法动作 | 部分验证 | `QuestMachine` 状态/奖励纯模型 | 条件/回访/奖励模型；运行时接线仍待实机/候选开关 |
-| F03 参考工程 | 部分验证 | `samples/projects/{paper_star,tide_lamp,old_station}` | 三工程定义/计划/构建/组合/pack；五房/双语切换/前台待验 |
+| F03 参考工程 | 部分验证 | `samples/projects/{paper_star,tide_lamp,old_station}` | 三工程定义/计划/构建/组合/pack；2026-12-20 `paper_star`（cjk=true）与 `zhi_x/defn_v2_main` 真实 UTMT 构建/应用/撤销实测（`paper_star` 产物 md5 `07c9faa2…` 对 README）；五房/双语切换/前台待验 |
 | **F04 本地候选** | **部分验证（本页交付）** | `CANDIDATE.md`、`samples/final/*`、`tests/test_final_candidate.py` | 候选身份/清单/交接/干净归档演示/规模对账/回退与待验卡已交；真实游戏内与部分迁移项仍待验（§9） |
 
 ## 3. 干净环境复验与重建（F04.06–F04.10 / F04.27 / F04.36）
@@ -84,7 +86,14 @@
   - 异常：`authoring --value samples/authoring/requests_invalid/invalid_op.json --json` **rc=1**、stderr 0 字节、stdout 中文错误信封 `deterline.author-error/v1`（`code=validation`，sha256 前缀 `ae314895…`）；`storyline-compose` 旧站对抗组 `letter_a.yaml` + `letter_c_conflict.yaml` **rc=1**、输出冲突表原因（同房同坐标 `room_ruins1 (220,280)`），未生成合并计划（`e840ea4d…`）。
 - **两临时目录可复制性**：`samples/final/README.md` 提供 `T1`/`T2` 两个互不共享的运行目录命令；分别为纯模型验收（CLI/HTTP/样例）与真实 UTMT 沙箱作者路径，均不写仓库/真实 Steam。
 
-**F04.27 重放结论**：正常路线产物与既有 D04/22 实录的 schema/语义/确定性一致（输出字节哈希由当前版本固定）；异常路线均按预期 fail-closed、中文可定位、退出码与错误信封符合文档，无静默放行/假绿。干净归档因缺纳入 `.gitignore` 的 vendor 字体多跳过 3 个字体相关测试（skipped=9 而非 6），已如实记录，不是回归。
+- **2026-12-20 本地补充实测（外层 25；全部 /tmp 副本/假 HOME，不含真实数据）**：
+  - **干净归档 + vendor + Pillow/numpy**：在 `/tmp` 干净归档复制 `assets/fonts/vendor/fusion-pixel-12px`（`zh_hans` md5 `0349f9f173558216daa5a9579537da8a`）并用 venv（Pillow 13.0.0 + numpy 2.5.5）运行全套 → **1257 tests OK (skipped=6)**（消除无 vendor 时多出的 3 个 skip）；`c1-cjk` CJK `prepare/verify/undo` rc=0（37.4s / 4.2s / 0.75s），副本回基线 md5。
+  - **真实 UTMT 沙箱 CJK/F03 全链**（dotnet 10.0.301 + UTMT CLI）：`paper_star`（cjk=true）plan semantic `27d0a62d…` → build（`product_sha256 c7140511…`）→ apply commit（md5 `07c9faa223d9f8d7c260b312ad414e86`，与 `samples/projects/paper_star/README.md` 记录一致）→ diff 68 处变更 → recovery findings 0 → undo 回基线；耗时 plan 26.3s / build 109.6s / apply 预览 0.12s / commit 0.43s / undo 0.30s。`zhi_x/defn_v2_main.yaml`（cjk=true）plan semantic `23ec31ba73937c70cea07b5cba39cd4ebeef15d50e063ebfd6e07cbfbc580aa7`（与 `samples/zhi_x/README.md` 记录一致）→ build（`product_sha256 ec51698e…`）→ apply（md5 `bf064998…`）→ diff 65 → recovery 0 → undo 回基线；耗时 plan 21.0s / build 95.7s / undo 0.34s。PATH 前置 dotnet wrapper 记录真实 UTMT 调用：paper_star plan 20/build 69、zhi_x 18/61、c1-cjk prepare 23、diff/verify 2、apply/undo 0（纯文件事务）；总计 197 次 `dotnet load -s`，单次均值 1.4s、最大 2.6s（E03.05/13/14/38 本地补充；回执本身无逐操作 duration 字段，计时来自外部 wrapper，如实记录）。
+  - **D04 实目录副本 drill 48/48**（`/tmp/d04_fs_drill`）：merge/源引用/局部校验/重复检测/diff/change_package/roundtrip/三输入/build_from_files/模板影响/未用素材/PNG/catalog/export/批量替换/模板影响（blocking 原因）全通过；目录 hash diff 与写盘回读一致、原目录 hash 不变；symlink 调用方读边界已记录（模型不做 fs 校验）。
+  - **F04 安装/迁移本地演练**：install fake HOME 28/28（`--check` 只读 rc1、`--skill` 4 个 Agent Skills symlink 幂等、删除/broken symlink/chmod 555 中断后修复、`--update`、`--env` 保留无关 rc 行与 `y` 确认修复、`--uninstall` 输入 `n` 保留假 UTMT 并幂等、重装后仓库无改动）；migration 22/22（v1/v2 plan 只读、v2 build/apply/undo 回基线 md5、recovery findings 0、venv 提示 CJK 依赖 OK 而基础解释器如实缺 numpy、requirements.txt 列出 Pillow+numpy、无 v1→v2 自动重写器）。
+  - **真实 Chrome 自动化可访问性/渲染性能扫描 41/41**（Chrome 159 headless + Playwright，1280×900）：对比度 5 个状态/68–603 节点 0 失败（最低 4.52 ≥ 4.5）；静态 ARIA 112/112 交互控件有可访问名、0 重复 id/0 坏 ARIA 引用/0 缺失 alt、tablist/tab/tabpanel 一致、有 skip link 与 main/nav/header 地标、标题从 h1 起无跳级、31 个 live region；Tab 停靠（project 12/visual 40/authoring 19）焦点环全部可见；合成 31 房 route 渲染 3.6ms（点击→可见 68.4ms）、键盘 33 停靠到达首节点并可 Enter 定位 `rooms.r01`、长文本 1.2ms；in-flight 状态文本「正在生成 room 视图（只读请求）…」可见且键盘可响应（无中止按钮，记录为后续增强）；authoring `project_merge` 点击→结果 62.5ms（5,458 字符）；console/page errors 0、无外部请求；修复扫描发现的 2 处缺陷（`#cliHandoff` 补 `aria-label`；隐藏 file input 通过 `label.file-button:has(+ #openFileInput:focus-visible)` 显示可见焦点环）并补 `test_workbench` 断言。
+
+**F04.27 重放结论**：正常路线产物与既有 D04/22 实录的 schema/语义/确定性一致（输出字节哈希由当前版本固定）；异常路线均按预期 fail-closed、中文可定位、退出码与错误信封符合文档，无静默放行/假绿。干净归档因缺纳入 `.gitignore` 的 vendor 字体多跳过 3 个字体相关测试（skipped=9 而非 6），已如实记录，不是回归；2026-12-20 补齐 vendor 字体 + Pillow/numpy 后干净归档为 skipped=6（见上）。
 
 ## 4. F04 实施包映射（F04.01–F04.40）
 
@@ -103,12 +112,12 @@
 | F04.11 | §6 v1 正例 `samples/c1-cjk/defn_ascii.yaml` 全链 | 已实测（UTMT /tmp 副本） |
 | F04.12 | §3/§6 早期 v2 `samples/zhi_x/defn_v2_min.yaml` plan/build/apply/undo | 已实测（无独立 v1→v2 自动迁移器，语义迁移见 §6） |
 | F04.13 | §6 默认值/行为变化记录（v2 默认/typer/flag 白名单等，CHANGELOG 口径） | 已记录；旧工程重读由合同 fail-closed/显式字段保障 |
-| F04.14 | §6 依赖配置升级预检（`requirements.txt`/`storyline-start`/`install --check`） | 已记录；跨机安装仍待硬件环境 |
-| F04.15 | §6 工具回退保留作者数据（定义/样例/回执路径） | 已记录/部分（真实磁盘级回滚待实机） |
+| F04.14 | §6 依赖配置升级预检（`requirements.txt`/`storyline-start`/`install --check`） | 已记录 + 2026-12-20 venv（Pillow+numpy）与基础解释器对照实测（25）；跨机安装仍待硬件环境 |
+| F04.15 | §6 工具回退保留作者数据（定义/样例/回执路径） | 已记录/部分 + 2026-12-20 /tmp 实目录副本 apply/undo 与 install --uninstall 回退演练（25）；真实磁盘级回滚待实机授权窗口 |
 | F04.16 | §8 最短恢复步骤（副本 `storyline-undo`/`recovery-scan`/ `.bak`） | 文档+沙箱实测；真实数据逐次授权 |
 | F04.17 | §8 上一候选 `21ef1b1`/`38f72c9`/tag `v2.6.0-rc6` 定位与重建 | 已交（git tag/log） |
 | F04.18 | §8 `.bak` 与 `storyline-undo` 回执兼容与无法确认区分 | 既有测试+文档；不混用 |
-| F04.19 | §8 中断安装/构建/应用失败退出与材料保留 | 既有 journal/workspace/`FAILED` 口径与测试；真实安装中断待验 |
+| F04.19 | §8 中断安装/构建/应用失败退出与材料保留 | 既有 journal/workspace/`FAILED` 口径与测试 + 2026-12-20 部分失败安装修复演练 28/28（25）；真实安装中断待验 |
 | F04.20 | §10/§8 回放两个已修复历史问题（D04 baseline 绕过 + D03 receipt/model 拒绝测试） | 本地测试可复跑；详见 §10 |
 | F04.21 | 本页 §0–§2（无上下文入口选择/材料） | 已交 |
 | F04.22 | §11 旧路线图到本轮能力索引 | 已交 |
@@ -125,7 +134,7 @@
 | F04.33 | §9 剩余问题与实测影响/重开条件 | 已交 |
 | F04.34 | §8 选候选/撤回/风险/支持范围命令 | 已交 |
 | F04.35 | §5/本页最终账本（可跨会话延续） | 已交（外层 23 冻结） |
-| F04.36 | §3 干净归档 UTMT 真实副本编辑→预览→构建→核对→撤销 | **已实测**（原始+编辑两轮，回基线） |
+| F04.36 | §3 干净归档 UTMT 真实副本编辑→预览→构建→核对→撤销 | **已实测**（原始+编辑两轮 + 2026-12-20 `paper_star`/`zhi_x main` cjk=true 增测，回基线） |
 | F04.37 | 本页 + `samples/final/README.md` + 外层 23（新会话仅看说明/日志/提交可判断） | 已交（待人工新会话复读验收） |
 | F04.38 | 本地候选物（本页+清单+校验测试+提交 SHA 外层 23）与最终报告 | 已交（提交后记录 SHA） |
 | F04.39 | §5 规模与验证投入对账（实际新增/既有导入/挂起/合并口径） | 已交（估计口径如实） |
@@ -136,7 +145,7 @@
 - **总量口径**：总计划 6 册 / 24 交付 / 960 实施包。本账沿用 19 账本方法：按能力簇合并、不逐包签字；本轮未将 960 包全部宣称完成。
 - **基线导入（既有证据）**：A/B/C/F 等约 215 包为 16 号/R-41 既有证据（三房四门真链、O7、事务/journal/undo、CJK、状态投影、三套原创工程骨架等），本账标记 `既有证据`/`部分验证`，**不重复计入新开发**；详见 `19-17号任务账本.md` §一/§二。
 - **17 号本轮实际新增（按能力簇）**：D02 工作台（`a2fcc06`，102 action 当时，838 测试）、D03 可视推演（`0a14a8a`，103 action，D03 194 tests）、E03 性能基准（`38f72c9`，+22 tests）、D04 创作流转（`21ef1b1`，104 action，D04 199 tests + Node14，全套 1253）；以及本轮 F04 本地候选/交接单/清单/校验测试（+4 tests → 1257）。
-- **合并/不重复**：同一 `authoring` 路由/工作台/样例支撑 D04.01–40 多个包时按能力簇合并记录；样例请求/测试数只按各自独立验收计数；D03/E03 与既有证据交叉链接但不重复加包。**未闭包/挂起**：人工/辅助技术浏览器复验（自动化真实 Chrome E2E 已于 2026-12-19 通过，外层 24）、真实游戏内运行时/存读档/CJK 渲染、Windows/Linux 游戏侧、E03 真实 UTMT/跨硬件性能、五房扩展/双语切换实机、部分 F04 迁移/安装中断演练等，仍按 §9/§10 明确标记；不把本地模型/模拟当实机。
+- **合并/不重复**：同一 `authoring` 路由/工作台/样例支撑 D04.01–40 多个包时按能力簇合并记录；测试数按各自独立验收计数；D03/E03 与既有证据交叉链接但不重复加包。**未闭包/挂起**：人工/辅助技术浏览器复验（自动化真实 Chrome E2E 2026-12-19 与 a11y/渲染扫描 2026-12-20 已过，外层 24/25）、真实游戏内运行/渲染/走位/存读档/CJK、Windows/Linux 游戏侧与 UTMT、跨硬件 E03 阈值/60fps/双轴横滚/多 NPC 捕获、真实 Steam/存档写入与恢复、五房扩展/双语切换实机、旧路线图历史证据未逐包重核等，仍按 §9/§10 明确标记；不把本地模型/模拟/沙箱当作实机。2026-12-20 已完成本地补充：D04 实目录副本、F04 安装/迁移演练、E03 真实 UTMT 沙箱计时与真实 Chrome a11y/渲染自动化（外层 25）。
 - **功能→提交→验收追溯**：
 
 | 能力簇 | 提交 | 自动化/样例证据 | 主要文档 |
@@ -149,6 +158,7 @@
 | D04 创作流转 | `21ef1b1`（含双席 findings 清偿） | 199 tests + Node 14、`samples/authoring` 16+5 请求、Chrome E2E 342 检查 | 22 实录、`samples/authoring/README.md` §8、外层 24 |
 | F04 本地候选 | `a825c5a`（历史冻结） | `tests/test_final_candidate.py` 4、`samples/final/manifest.json`、§3 干净归档实测 | 本页、外层 23 |
 | F04 真实浏览器 E2E 复验 | 2026-12-19 复验提交（SHA 见外层 24） | Chrome 159 + Playwright：visual 281 / authoring 342 检查；favicon 404 修复 + `test_workbench` 断言 | 本页 §0/§9、外层 24 |
+| 2026-12-20 无人工本地补充 | 2026-12-20 补充提交（SHA 见外层 25） | 真实 UTMT 沙箱 `paper_star`/`zhi_x main`/`c1-cjk` 全链 + 197 次调用计时；真实 Chrome a11y/渲染扫描 41/41；D04 48/48、F04 28/22；2 处 a11y 修复 + `test_workbench` 断言 | 本页 §3/§9、外层 25、`evidence/local-supplements-2026-12-20/` |
 
 - **Git↔包对账**：`samples/final/manifest.json` 记录版本/action/op/测试计数/基线 md5/关键文件 sha256 与 browser_e2e 结果；`tests/test_final_candidate.py` 自动核对；外层 23 记录历史冻结 `a825c5a` 与基线 `21ef1b1`，外层 24 记录 2026-12-19 真实浏览器复验修订提交与候选归档。
 
@@ -186,15 +196,15 @@
 
 | # | 未验/问题 | 实测影响 | 重开/关闭条件 |
 |---|---|---|---|
-| 1 | 真实浏览器人工/辅助技术复验（视觉对比度、键盘全序、屏幕阅读器；自动化真实 Chrome E2E 已于 2026-12-19 通过：visual 281 + authoring 342 检查） | 自动化已覆盖点击/键盘/文件上传/下载/剪贴板/偏好/错误态/响应式与性能；人工视觉/AT 差异未覆盖 | 真人在桌面浏览器按 `samples/authoring/checklist.md` 与 `samples/visual/checklist.md` 逐项复验并记录；修后复跑 `test_authoring_ui`/`test_visual_ui` 与 Chrome E2E |
-| 2 | 真实游戏内运行：C1/C1v2/F03 工程导入真实游戏、走位/渲染/CJK/存读档；UTMT 沙箱已过 | 沙箱级不等于游戏级；渲染/按键/真实存档未证 | 授权实机窗口按 `15-SOP` + `18` 实录步骤加载候选副本，记录观察与恢复；关闭时给 in-game 证据 |
-| 3 | 清理未引用素材/批量替换/模板影响等 D04 新能力仅纯 JSON 模型，无真实工程文件系统扫描 | 真实工程异形布局/编码/符号链接不在模型内 | 在 `/tmp` 实工程副本跑 `project`/`assets` 请求并与真实工程目录 diff 对账；失败则回退到约定布局或扩适配层 |
-| 4 | 早期 `zhi_x/p` 与 `paper_star`（cjk=true）在干净归档无 vendor 字体时不能 CJK 构建；干净归档 skipped=9 | 缺 vendor 字体/Pillow 的资产相关测试跳过，非代码回归 | 用 `assets/fonts/vendor/`（OFL，md5 校验）与 Pillow/numpy 环境重跑 CJK 腿；记录 vendor md5 |
-| 5 | Windows/Linux 游戏侧/UTMT、跨硬件 E03 阈值、60fps 重采样/双轴横滚/多 NPC 捕获 | 仅在 macOS+本机验证；不同平台/硬件行为未知 | 对应平台准备自备数据与 UTMT，跑 `release_check`+平台样例；性能用 `--json` 另机复跑并比较 thresholds |
+| 1 | 真实浏览器人工/辅助技术复验（视觉对比度细判、屏幕阅读器、人工全序、人工逐项签收） | 自动化真实 Chrome E2E（2026-12-19：visual 281 + authoring 342）与 2026-12-20 自动化对比度/焦点顺序/ARIA/渲染扫描 41/41 已过（对比度 0 失败、112/112 控件有名、Tab 焦点环全部可见，并修复 2 处 a11y 缺陷）；人工视觉/AT 差异仍未覆盖 | 真人在桌面浏览器按 `samples/authoring/checklist.md` 与 `samples/visual/checklist.md` 逐项复验并记录；修后复跑 `test_authoring_ui`/`test_visual_ui`、`test_workbench` 与 Chrome 扫描 |
+| 2 | 真实游戏内运行：C1/C1v2/F03 工程导入真实游戏、走位/渲染/CJK/存读档；UTMT 沙箱已过 | 沙箱级不等于游戏级；2026-12-20 增测 `paper_star`/`zhi_x main`/`c1-cjk` 真实 UTMT 构建/应用/撤销全链（回基线 md5），但游戏内渲染/按键/真实存档未证 | 授权实机窗口按 `15-SOP` + `18` 实录步骤加载候选副本，记录观察与恢复；关闭时给 in-game 证据 |
+| 3 | D04 清理未引用素材/批量替换/模板影响等模型外文件系统扫描（真实工程异形布局/编码/符号链接） | **2026-12-20 已完成 /tmp 实目录副本演练 48/48**（merge/源引用/局部校验/重复/diff/变更包/roundtrip/三输入/模板影响/未用素材/PNG/catalog/export/批量替换；写盘回合、原目录 hash 不变、symlink 调用方读边界已记录）；真实用户工程异形布局仍不承诺 | 真实工程副本逐次对账；失败回退到约定布局或扩适配层 |
+| 4 | 早期 `zhi_x`/`paper_star`（cjk=true）CJK 构建与干净归档缺 vendor 字体/Pillow 的 3 个 skip | **2026-12-20 已在 /tmp 干净归档复制 vendor 字体（md5 校验）+ Pillow/numpy venv**：1257 OK skipped=6；`c1-cjk`/`paper_star`/`zhi_x main` 真实 UTMT 全链 rc0、回基线 md5；`paper_star` 产物 md5 `07c9faa2…` 与 README 一致；未带 vendor 的分发归档仍按设计 skipped=9 | 分发归档需跑 CJK 测试时按 `requirements.txt` 与 README 自备 vendor 字体（OFL） |
+| 5 | Windows/Linux 游戏侧/UTMT、跨硬件 E03 阈值、60fps 重采样/双轴横滚/多 NPC 捕获 | 2026-12-20 已在本机 macOS 做真实 UTMT 沙箱计时（197 次调用均值 1.4s）与真实 Chrome headless 渲染/键盘/对比度扫描；跨平台/跨硬件/60fps/双轴横滚/多 NPC 仍未验 | 对应平台准备自备数据与 UTMT，跑 `release_check`+平台样例；性能用 `--json` 另机复跑比较 thresholds |
 | 6 | `project/build_from_three_inputs` 缺省主语言按字典序、roles/doors 映射按 ID 排序（已文档化）；`rooms`/`states` YAML 文本顺序不承诺逐字节保留输入顺序 | 若调用方依赖原 YAML 排版顺序，需显式列表/显式 `primary_lang` | 需要文本级保序时用显式列表或 `primary_lang`；若后续要求键序无关文本输出，扩展模板/YAML 序列化测试 |
 | 7 | localization `runtime_leak_check` 仍 O(entries×notes) 但上限 100000 比较；project/assets 顶层未知字段忽略；GML 引用扫描为轻量实现 | 超限快速拒绝；未知字段无副作用但可能掩盖拼写；复杂 GML 可能漏引用 | 若需大表高效检查改算法（AC/索引）并保持输出；如需严格字段新增版本化 allowlist；真实 GML 工程按样例对账再扩 |
 
-**失败/跳过/阻塞真实出口**：审计/测试失败用非零 rc/中文错误/错误信封（不得假绿）；`skipped=6`（仓库检出）为既有 opt-in 环境桩；干净归档 `skipped=9` 多 3 项因不入库 vendor 字体/Pillow；人工/辅助技术浏览器、实机/跨平台保持阻塞待验；任何“失败却写通过”都按缺陷重开。
+**失败/跳过/阻塞真实出口**：审计/测试失败用非零 rc/中文错误/错误信封（不得假绿）；`skipped=6`（仓库检出）为既有 opt-in 环境桩；干净归档 `skipped=9` 多 3 项因不入库 vendor 字体/Pillow（2026-12-20 补齐 vendor 字体 + Pillow/numpy 后为 `skipped=6`）；人工/辅助技术浏览器、实机/跨平台保持阻塞待验；任何“失败却写通过”都按缺陷重开。
 
 ## 10. 前台一页卡、审核与下一次试玩最小清单（F04.04 / F04.32 / F04.37 / F04.40）
 
@@ -204,12 +214,13 @@
 - **D03**：独立预审 + 双席 A/B（A PASS-with-findings/B FAIL-with-findings）→ findings 全部清偿（`0a14a8a`）；按用户口径小阶段修复未二次审核；见 21 实录。
 - **D04**：双席 A PASS-with-findings、B FAIL-with-findings（P1-1 + 5 P2 + 5 P3）→ 全部清偿（`21ef1b1`）；主代理复跑全套 1253 + `release_check` 全量；见 22 实录 §3。
 - **F04**：本候选文档/清单/校验测试由主代理自验并在外层 23 留痕；未另行安排第三席审核（收尾文档/证据对账，不改变运行时代码）；已审代码/未重审修订位置以本页与 22 实录为准。
+- **2026-12-20 本地补充复验**：主代理自验（真实 UTMT 沙箱增测、真实 Chrome 自动化 a11y/渲染扫描、D04/F04 本地演练、2 处工作台 a11y 修复与 `test_workbench` 断言）；属收尾本地复验与小阶段缺陷修复，未新增大阶段功能，按用户口径不触发交叉审核；证据见外层 25。
 
 ### 10.2 前台/真人一页卡（未来实机窗口）
 
 - **最小前提**：macOS 本机、Python 3.14（`/opt/homebrew/bin/python3`）、`UTMT_CLI=$HOME/UndertaleModTool/UndertaleModCli/bin/Release/net10.0/UndertaleModCli.dll`、dotnet 10；干净 `game.ios` md5 `fc049850856dea4ef1427bbf5653fc47`；只操作 `/tmp` 副本或授权沙箱；真实 Steam 写入须窗口授权并逐次确认。
 - **最小测试输入**：`samples/c1-cjk/defn_ascii.yaml`（v1 ASCII，已实测全链）、`samples/zhi_x/defn_v2_min.yaml`（v2 计划/构建，已实测）、`samples/zhi_x/defn_v2_main.yaml`（三房原始实机样例，见 18 实录）、`samples/projects/paper_star`（F03 工程，cjk=true 需 vendor 字体；实机走位待验）。
-- **桌面浏览器卡**：`python3 run.py --action workbench` → 操作 `tab-visual`（route/room/session/text/diff/receipt/bundle）与 `tab-authoring`（模块/op/预设/请求 JSON/导出/复制/错误态）；记录真实浏览器/窗口大小/结果；对照 `samples/visual/checklist.md` 与 `samples/authoring/checklist.md`。自动化真实 Chrome E2E 已于 2026-12-19 通过（外层 24）；本卡保留给人工视觉/辅助技术复验。
+- **桌面浏览器卡**：`python3 run.py --action workbench` → 操作 `tab-visual`（route/room/session/text/diff/receipt/bundle）与 `tab-authoring`（模块/op/预设/请求 JSON/导出/复制/错误态）；记录真实浏览器/窗口大小/结果；对照 `samples/visual/checklist.md` 与 `samples/authoring/checklist.md`。自动化真实 Chrome E2E 已于 2026-12-19 通过（外层 24）；2026-12-20 自动化对比度/焦点顺序/ARIA/渲染扫描 41/41 已过并修复 2 处 a11y 缺陷（外层 25）；本卡保留给人工视觉/辅助技术复验。
 - **实机卡**：按 18 实录/15-SOP：真实备份并核对哈希 → 替换为运行目录已应用副本 → `steam://run/391540` → 走位/ASCII 文本/Yes·No/once/重进/存读档；随后恢复备份并核对 md5；候选级实机待验项见 §9。
 - **复位**：`samples/c1-cjk/undo.sh <运行目录>`（副本回基线）；真实数据按窗口恢复备份；清理 `/tmp` 运行目录；工作台 `Ctrl+C` 关闭。
 
@@ -219,7 +230,7 @@
 2. 用 `samples/c1-cjk/prepare.sh --defn samples/c1-cjk/defn_ascii.yaml --out /tmp/<new>`（或 `zhi_x/defn_v2_min.yaml` 的 CLI plan/build/apply）生成已应用副本，确认回执指纹与基线。
 3. 按授权窗口 SOP 将副本应用到真实安装前先备份并哈希核对；启动游戏验证 C1 ASCII 触发/选择/once/重进/存读档，随后恢复备份并核对 md5。
 4. 可选三房样例（`samples/zhi_x/defn_v2_main.yaml` + 18 实录已验证路线）复走接受/拒绝/回访/存读档；记录任何偏差。
-5. （自动化已覆盖，可选人工复验）打开工作台在真实浏览器复核 `tab-visual` 与 `tab-authoring` 各 3 个代表请求，记录下载/剪贴板/键盘/错误态；自动化结果见外层 24。
+5. （自动化已覆盖，可选人工复验）打开工作台在真实浏览器复核 `tab-visual` 与 `tab-authoring` 各 3 个代表请求，记录下载/剪贴板/键盘/错误态；自动化结果见外层 24，2026-12-20 可访问性/渲染补充见外层 25。
 6. 收尾：`undo.sh`/`storyline-undo` 回基线、`recovery-scan findings:0`、清理 `/tmp`、记录窗口证据（图/帧/文字）并回填 19 账本/待验卡。
 
 ## 11. 旧路线图到本轮能力的索引与复现索引（F04.22 / F04.30）
@@ -238,5 +249,5 @@
 
 ## 12. 最终交接（F04.37 / F04.38）
 
-- 新会话只需：本页 → `samples/final/README.md` → `19` 账本 / 22 实录 / 外层 23 最终报告；按 §3 复跑干净归档或仓库测试即可得出相同结论。
-- 候选冻结：本地候选 = 本提交 + `samples/final/manifest.json`（关键文件 sha256）+ 外层 23（内外层 SHA、测试计数、演练回执、规模对账）。本候选不发布到公共渠道、不修改真实 Steam/存档（遵循用户授权边界）。
+- 新会话只需：本页 → `samples/final/README.md` → `19` 账本 / 22 实录 / 外层 23 最终报告 / 外层 25 本地补充实录；按 §3 复跑干净归档或仓库测试即可得出相同结论。
+- 候选冻结：本地候选 = 本提交 + `samples/final/manifest.json`（关键文件 sha256）+ 外层 23（历史冻结）/24（浏览器 E2E）/25（2026-12-20 无人工本地补充）。本候选不发布到公共渠道、不修改真实 Steam/存档（遵循用户授权边界）。

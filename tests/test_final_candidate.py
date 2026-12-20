@@ -70,6 +70,8 @@ class FinalCandidateTest(unittest.TestCase):
         self.assertEqual(m["tests"]["python_total"], 1257)
         self.assertEqual(m["tests"]["python_repo_skipped"], 6)
         self.assertEqual(m["tests"]["python_clean_archive_skipped"], 9)
+        self.assertEqual(
+            m["tests"]["python_clean_archive_with_vendor_skipped"], 6)
         self.assertEqual(m["tests"]["d04_python"], 199)
         self.assertEqual(m["tests"]["final_candidate_python"], 4)
         self.assertEqual(m["tests"]["node"],
@@ -126,7 +128,8 @@ class FinalCandidateTest(unittest.TestCase):
                 "F04.40", "支持矩阵", "升级", "回退", "恢复", "可分享",
                 "私有", "前台", "下一次亲自试玩最小清单", "双席", "干净归档",
                 "真实浏览器", "未验", "待验", "跳过", "阻塞", "B03", "D03",
-                "D04", "E03", "19-17号任务账本.md",
+                "D04", "E03", "19-17号任务账本.md", "2026-12-20",
+                "25-无人工本地复验补充",
                 "samples/final/manifest.json", "tests/test_final_candidate.py"):
             self.assertIn(token, self.candidate,
                           f"CANDIDATE.md 缺少交接要素 {token!r}")
@@ -146,7 +149,8 @@ class FinalCandidateTest(unittest.TestCase):
                 "T1", "T2", "clean", "git -C <repo-root> archive", "UTMT_CLI",
                 "prepare.sh", "verify.sh", "undo.sh", "storyline-undo",
                 "recovery-scan", "manifest.json", "skipped=9",
-                BASELINE_MD5, "1257", "104", "authoring"):
+                BASELINE_MD5, "1257", "104", "authoring", "2026-12-20",
+                "25-无人工本地复验补充"):
             self.assertIn(token, self.final_readme,
                           f"samples/final/README.md 缺少可复制要素 {token!r}")
 
@@ -167,6 +171,27 @@ class FinalCandidateTest(unittest.TestCase):
                          {"roundtrip_ms": 177.0, "dom_render_ms": 1.2})
         self.assertIn("24-工作台真实浏览器E2E复验",
                       m["browser_e2e"]["record"])
+        sup = m["local_supplements"]
+        self.assertEqual(sup["date"], "2026-12-20")
+        self.assertEqual(
+            sup["clean_archive_with_vendor"]["python_skipped"], 6)
+        self.assertEqual(sup["e03_real_utmt"]["total_dotnet_calls"], 197)
+        self.assertEqual(
+            sup["e03_real_utmt"]["paper_star_product_md5"],
+            "07c9faa223d9f8d7c260b312ad414e86")
+        self.assertEqual(
+            sup["e03_real_utmt"]["zhi_x_semantic_sha256"],
+            "23ec31ba73937c70cea07b5cba39cd4ebeef15d50e063ebfd6e07cbfbc580aa7")
+        self.assertEqual(sup["d04_fs_drill"],
+                         {"checks": 48, "failures": 0})
+        self.assertEqual(sup["f04_drills"]["install_checks"], 28)
+        self.assertEqual(sup["f04_drills"]["migration_checks"], 22)
+        self.assertEqual(sup["browser_a11y_perf"]["checks"], 41)
+        self.assertEqual(sup["browser_a11y_perf"]["failures"], 0)
+        self.assertIn("25-无人工本地复验补充", sup["record"])
+        self.assertTrue(sup["a11y_fixes"])
+        for fix in sup["a11y_fixes"]:
+            self.assertIn(fix, self.candidate)
         # 文档/清单不得含本机用户名或绝对路径；私有数据不入可分享清单
         for label, text in (("CANDIDATE.md", self.candidate),
                             ("samples/final/README.md", self.final_readme),

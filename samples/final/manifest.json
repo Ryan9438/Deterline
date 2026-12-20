@@ -3,13 +3,13 @@
   "name": "Deterline 17 号本地候选（D04 创作流转收口）",
   "version": "2.6.0-rc6",
   "base_commit": "21ef1b1334458f7c1de67e7ae4eaaec162904439",
-  "candidate_note": "最终候选提交为包含本 manifest 的提交；历史冻结 a825c5a 与演练回执见外层 AUDIT_2026-11-07/23-F04最终候选包与交接单-2026-12-19.md；2026-12-19 真实浏览器复验修订的提交 SHA/候选归档见外层 AUDIT_2026-11-07/24-工作台真实浏览器E2E复验-2026-12-19.md 与 CANDIDATE.md §0。",
+  "candidate_note": "最终候选提交为包含本 manifest 的提交；历史冻结 a825c5a 与演练回执见外层 AUDIT_2026-11-07/23-F04最终候选包与交接单-2026-12-19.md；2026-12-19 真实浏览器复验修订的提交 SHA/候选归档见外层 AUDIT_2026-11-07/24-工作台真实浏览器E2E复验-2026-12-19.md 与 CANDIDATE.md §0；2026-12-20 无人工本地补充复验修订的提交 SHA/证据见外层 AUDIT_2026-11-07/25-无人工本地复验补充-2026-12-20.md。",
   "baseline": {
     "game_ios_md5": "fc049850856dea4ef1427bbf5653fc47",
     "game_ios_sha256": "91a8acf1f40bd7c45d0bdb978de55187e7fb2cd76a1e2cda41c078dd44d3565e",
     "source": "用户自备干净基线副本；本仓库不携带 game.ios/file0/undertale.ini（.gitignore 排除）"
   },
-  "scope_note": "真实浏览器自动化 E2E（Chrome 159 + Playwright，visual 281 / authoring 342 检查）已于 2026-12-19 复验；人工前台/辅助技术、真实游戏内运行/存读档/CJK 渲染与 Windows/Linux 游戏侧未验；本地模型/CLI/HTTP/静态 UI 与 /tmp UTMT 沙箱证据不等于实机结论；完整待验卡见 CANDIDATE.md §9/§10。",
+  "scope_note": "真实浏览器自动化 E2E（Chrome 159 + Playwright，visual 281 / authoring 342 检查）已于 2026-12-19 复验；2026-12-20 已完成所有无需人工参与的本地补充（真实 UTMT 沙箱 paper_star/zhi_x main/c1-cjk 全链与 197 次调用计时、真实 Chrome 自动化对比度/焦点/ARIA/渲染扫描 41/41、D04 实目录副本 48/48、F04 安装/迁移演练 28/22、2 处工作台 a11y 缺陷修复）；人工前台/辅助技术、真实游戏内运行/存读档/CJK 渲染、Windows/Linux 游戏侧与跨硬件/60fps 仍待验；本地模型/CLI/HTTP/静态 UI 与 /tmp UTMT 沙箱/自动化浏览器证据不等于人工/实机结论；完整待验卡见 CANDIDATE.md §9/§10 与外层 25。",
   "action_count": 104,
   "authoring": {
     "schema": "deterline.author-request/v1",
@@ -21,10 +21,11 @@
     "python_total": 1257,
     "python_repo_skipped": 6,
     "python_clean_archive_skipped": 9,
+    "python_clean_archive_with_vendor_skipped": 6,
     "d04_python": 199,
     "final_candidate_python": 4,
     "node": {"authoring": 14, "workbench": 16, "visual": 20},
-    "note": "仓库检出 1257 OK (skipped=6 为既有 opt-in 环境测试)；干净 git archive 归档 1257 OK (skipped=9，另 3 项因 assets/fonts/vendor 与 Pillow 不入库/不可用而如实跳过)。"
+    "note": "仓库检出 1257 OK (skipped=6 为既有 opt-in 环境测试)；干净 git archive 归档 1257 OK (skipped=9，另 3 项因 assets/fonts/vendor 与 Pillow 不入库/不可用而如实跳过)；2026-12-20 在 /tmp 干净归档复制 vendor 字体（md5 校验）+ Pillow/numpy venv 后 1257 OK (skipped=6)。"
   },
   "support_matrix": {
     "deliveries": 24,
@@ -41,18 +42,18 @@
   "required_files": [
     {
       "path": "CANDIDATE.md",
-      "sha256": "922d36c379e442916f2778318382ecfc1b4b9dbc85775d06659cbca8aa5f28c1",
-      "bytes": 35344
+      "sha256": "34a36b786f93eafc65d2942597583878672c11bc2b2f336e46194c6f1380fa7b",
+      "bytes": 43086
     },
     {
       "path": "samples/final/README.md",
-      "sha256": "435482cf7dea3b94ab0cc0eb38dc3fc48aa1589cc2f3715f68543ae57210f8de",
-      "bytes": 11674
+      "sha256": "610c0a8398c65089b76853624584af1e801ca968b7081b09ef40f29e3962e7c3",
+      "bytes": 13824
     },
     {
       "path": "tests/test_final_candidate.py",
-      "sha256": "e3c7da6724a4e2a15c88b3e677a7a23a6738ade74e003aa8a153f9bf46351848",
-      "bytes": 9439
+      "sha256": "73249a621dcb5be2f268a2460efe79adf9b0b95a49018a44a0eba6d21a3a643c",
+      "bytes": 10785
     },
     {
       "path": "scripts/commands.json",
@@ -66,13 +67,13 @@
     },
     {
       "path": "samples/authoring/checklist.md",
-      "sha256": "9f5204d4cc300b1d9b6b373aedfcfa5e84b9ccfe9fbe6d6a49d964d642e6c002",
-      "bytes": 36965
+      "sha256": "2cbd59025cd765e560bb3bca8ea4daa6fd4a679f7a44fac1a2f7e2f1e244adf6",
+      "bytes": 37572
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "de830d66557c6e61e7129b38e722aa312af9905f3e056b3bbb1c60fbb4e15489",
-      "bytes": 100674
+      "sha256": "bec16965264c381bb1554e1bef2b621191574b4b12b7845cff6062cfa09fd406",
+      "bytes": 102388
     },
     {
       "path": "README.md",
@@ -140,6 +141,72 @@
     "visual_perf_31_nodes": {"roundtrip_ms": 177.0, "dom_render_ms": 1.2},
     "fix": "index.html data URI favicon removes /favicon.ico 404 console error; test_workbench.py assertion",
     "record": "外层 AUDIT_2026-11-07/24-工作台真实浏览器E2E复验-2026-12-19.md"
+  },
+  "local_supplements": {
+    "date": "2026-12-20",
+    "record": "外层 AUDIT_2026-11-07/25-无人工本地复验补充-2026-12-20.md；证据 evidence/local-supplements-2026-12-20/",
+    "scope": "所有无需人工/实机/跨平台的剩余本地复验；仅 /tmp 副本与假 HOME；不含真实数据写入",
+    "clean_archive_with_vendor": {
+      "python_tests": 1257,
+      "python_skipped": 6,
+      "vendor_font_zh_hans_md5": "0349f9f173558216daa5a9579537da8a",
+      "venv": "Pillow 13.0.0 + numpy 2.5.5",
+      "c1_cjk_prepare_verify_undo_rc": 0
+    },
+    "e03_real_utmt": {
+      "utmt_cli_configured": true,
+      "dotnet": "10.0.301",
+      "total_dotnet_calls": 197,
+      "mean_call_ms": 1416.5,
+      "max_call_ms": 2582.5,
+      "paper_star_plan_ms": 26312.7,
+      "paper_star_build_ms": 109563.0,
+      "paper_star_applied_md5": "07c9faa223d9f8d7c260b312ad414e86",
+      "paper_star_product_md5": "07c9faa223d9f8d7c260b312ad414e86",
+      "paper_star_semantic_sha256": "27d0a62d3fe3f4f3a333cb587e69bf565b92ad457105ae910d89df8def235c59",
+      "zhi_x_plan_ms": 20959.8,
+      "zhi_x_build_ms": 95711.6,
+      "zhi_x_semantic_sha256": "23ec31ba73937c70cea07b5cba39cd4ebeef15d50e063ebfd6e07cbfbc580aa7",
+      "zhi_x_product_sha256": "ec51698e55d9727e41d2ab346db9b64fad856ff9b82e814e56c998e956b598c8",
+      "zhi_x_applied_md5": "bf0649982ea0d1ed48a91cb76c805ff3",
+      "c1_prepare_ms": 37400.3,
+      "c1_verify_ms": 4201.5,
+      "c1_undo_ms": 747.9,
+      "all_undo_back_to_baseline": true,
+      "checks": 37,
+      "failures": 0,
+      "note": "E03.05/13/14/38 本地沙箱补充：单次构建内多次 UTMT 脚本串联 + 一次事务提交；apply/undo 零 UTMT 调用；回执本身无逐操作 duration 字段，计时来自外部 dotnet wrapper。"
+    },
+    "d04_fs_drill": {"checks": 48, "failures": 0},
+    "f04_drills": {
+      "install_checks": 28,
+      "install_failures": 0,
+      "migration_checks": 22,
+      "migration_failures": 0,
+      "fake_home_only": true
+    },
+    "browser_a11y_perf": {
+      "browser": "Google Chrome 159 headless (Playwright 1.60 Python, 1280x900)",
+      "checks": 41,
+      "failures": 0,
+      "contrast_states": 5,
+      "contrast_nodes_min": 68,
+      "contrast_nodes_max": 603,
+      "contrast_min_ratio": 4.52,
+      "controls_named": "112/112",
+      "tab_stops_project_visual_authoring": [12, 40, 19],
+      "large_route_31_render_ms": 3.6,
+      "large_route_31_click_to_visible_ms": 68.4,
+      "large_text_render_ms": 1.2,
+      "authoring_merge_click_to_result_ms": 62.5,
+      "console_errors": 0,
+      "page_errors": 0,
+      "external_requests": 0
+    },
+    "a11y_fixes": [
+      "`#cliHandoff` 补 `aria-label`",
+      "`label.file-button:has(+ #openFileInput:focus-visible)`"
+    ]
   },
   "rehearsal": {
     "clean_archive_base_commit": "21ef1b1334458f7c1de67e7ae4eaaec162904439",

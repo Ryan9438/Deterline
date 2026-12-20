@@ -874,6 +874,19 @@ class TestHttpDemoBoundary(_ServerMixin, unittest.TestCase):
         self.assertIn("Deterline", raw.decode("utf-8"))
         self.assertIn('rel="icon"', raw.decode("utf-8"))
         self.assertIn("data:image/svg+xml,", raw.decode("utf-8"))
+        status, _headers, _payload, index_raw = _http(
+            self.port, "/static/index.html")
+        self.assertEqual(status, 200)
+        index_text = index_raw.decode("utf-8")
+        self.assertIn('id="cliHandoff"', index_text)
+        self.assertIn('aria-label="前景 CLI 命令交接"', index_text)
+        status, _headers, _payload, css_raw = _http(
+            self.port, "/static/style.css")
+        self.assertEqual(status, 200)
+        css_text = css_raw.decode("utf-8")
+        self.assertIn(
+            "label.file-button:has(+ #openFileInput:focus-visible)", css_text)
+        self.assertIn("outline: 3px solid #2f7ea8", css_text)
         for name in ("index.html", "style.css", "model.js", "app.js"):
             status, headers, _payload, raw = _http(self.port, "/static/" + name)
             self.assertEqual(status, 200, name)
