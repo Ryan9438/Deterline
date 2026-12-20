@@ -9,7 +9,7 @@
     "game_ios_sha256": "91a8acf1f40bd7c45d0bdb978de55187e7fb2cd76a1e2cda41c078dd44d3565e",
     "source": "用户自备干净基线副本；本仓库不携带 game.ios/file0/undertale.ini（.gitignore 排除）"
   },
-  "scope_note": "真实浏览器自动化 E2E（Chrome 159 + Playwright，visual 281 / authoring 342 检查）已于 2026-12-19 复验；2026-12-20 已完成所有无需人工参与的本地补充并经双席交叉审核（A/B 均 PASS-with-findings，findings 已清偿）：真实 UTMT 沙箱 paper_star/zhi_x main/c1-cjk 全链与 197 次调用明细归档、真实 Chrome 自动化对比度/焦点/ARIA/渲染 41/41 + AX 树/200% 缩放/窄屏 18/18、D04 实目录副本 48/48、F04 安装/迁移 28/22、a11y 缺陷修复（6 pre 命名、隐藏 file input 焦点环、错误项 role）与历史 AUDIT_2026-11-07/ export-ignore；人工前台/辅助技术、真实游戏内运行/存读档/CJK 渲染、Windows/Linux 游戏侧与跨硬件/60fps 仍待验；本地模型/CLI/HTTP/静态 UI 与 UTMT 沙箱/自动化浏览器证据不等于人工/实机结论；完整待验卡见 CANDIDATE.md §9/§10 与外层 25。",
+  "scope_note": "真实浏览器自动化 E2E（Chrome 159 + Playwright，visual 281 / authoring 342 检查）已于 2026-12-19 复验；2026-12-20 已完成所有无需人工参与的本地补充并经双席交叉审核（A/B 均 PASS-with-findings，findings 已清偿）：真实 UTMT 沙箱 paper_star/zhi_x main/c1-cjk 全链与 197 次调用明细归档、真实 Chrome 自动化对比度/焦点/ARIA/渲染 41/41 + AX 树/200% 缩放/窄屏 18/18、D04 实目录副本 48/48、F04 安装/迁移 28/22、a11y 缺陷修复（6 pre 命名、隐藏 file input 焦点环、错误项 role）与历史 AUDIT_2026-11-07/** export-ignore（仅保留 C3b-游戏内验证报告.md 例外）；人工前台/辅助技术、真实游戏内运行/存读档/CJK 渲染、Windows/Linux 游戏侧与跨硬件/60fps 仍待验；本地模型/CLI/HTTP/静态 UI 与 UTMT 沙箱/自动化浏览器证据不等于人工/实机结论；完整待验卡见 CANDIDATE.md §9/§10 与外层 25。",
   "action_count": 104,
   "authoring": {
     "schema": "deterline.author-request/v1",
@@ -47,18 +47,18 @@
   "required_files": [
     {
       "path": "CANDIDATE.md",
-      "sha256": "2ff34dada405b30831d91ed9b2c2d1fb548d4318bb0102ce1a428e32ef034af0",
-      "bytes": 46268
+      "sha256": "8d0f2e871186b8eb3621e48c88e299f176ed8634ec8ac26c55ea70683e81c9a6",
+      "bytes": 46959
     },
     {
       "path": "samples/final/README.md",
-      "sha256": "bcf60f5df386d78de06b670dffe10ab1b35196e34f458666ce25a76ecb903437",
-      "bytes": 14688
+      "sha256": "6857850fe244fffbfa3f59e8eb5527cd2e8e2b7a4c9d3f7cbf48447a96ab3274",
+      "bytes": 14904
     },
     {
       "path": "tests/test_final_candidate.py",
-      "sha256": "2bd52259e30c3857c764d2eac14c0d0bac671eea232624d819ccc1f857be307e",
-      "bytes": 13718
+      "sha256": "1d414f2d8db8f9dc5be6dd40c351fce2a55be31f7894cf65fa2204d9f0bf295f",
+      "bytes": 13846
     },
     {
       "path": "scripts/commands.json",
@@ -77,8 +77,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "8f29efc2a295f47eb3996f1038a184b2d2165ece0c3ca884825510f1fe861901",
-      "bytes": 103171
+      "sha256": "e9bb819eab3b298d86d10cca74bf7c60744fd0cb0589728b72455486fff6ecc3",
+      "bytes": 103294
     },
     {
       "path": "README.md",
@@ -121,7 +121,7 @@
       "samples/c1-cjk/**、samples/zhi_x/**、samples/projects/**（原创定义/README/脚本）",
       "samples/perf/README.md、samples/final/**、CANDIDATE.md、代码/测试/文档"
     ],
-    "notes": "无真实游戏资源字节；vendor 字体（OFL）需自行下载并核验 md5，不入库；测试只使用 tempfile/合成夹具。仓库内历史 AUDIT_2026-11-07/ 目录含本机路径引用，经 .gitattributes export-ignore 排除出候选源码归档，不入候选分发。"
+    "notes": "无真实游戏资源字节；vendor 字体（OFL）需自行下载并核验 md5，不入库；测试只使用 tempfile/合成夹具。仓库内历史 AUDIT_2026-11-07/ 目录含本机路径引用，经 .gitattributes AUDIT_2026-11-07/** export-ignore 排除出候选源码归档（仅 AUDIT_2026-11-07/C3b-游戏内验证报告.md 以 -export-ignore 例外保留供既有 tests/test_o2_step0.py 读取，无本机用户名/Steam 路径），不入候选分发。"
   },
   "private_excluded": [
     "game.ios",

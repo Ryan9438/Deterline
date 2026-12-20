@@ -248,7 +248,10 @@ class FinalCandidateTest(unittest.TestCase):
             self.assertIn(fix, self.candidate)
         self.assertIn("AUDIT_2026-11-07/", m["private_excluded"])
         gitattributes = (REPO / ".gitattributes").read_text(encoding="utf-8")
-        self.assertIn("AUDIT_2026-11-07/ export-ignore", gitattributes)
+        self.assertIn("AUDIT_2026-11-07/** export-ignore", gitattributes)
+        self.assertIn(
+            "AUDIT_2026-11-07/C3b-游戏内验证报告.md -export-ignore",
+            gitattributes)
         # 文档/清单不得含本机用户名或绝对路径；私有数据不入可分享清单
         for label, text in (("CANDIDATE.md", self.candidate),
                             ("samples/final/README.md", self.final_readme),

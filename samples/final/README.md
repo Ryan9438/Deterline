@@ -120,8 +120,8 @@ md5 -q "$T2/run_v2/game.ios"         # 期望回到 fc049850...
 
 ## 5. 分享/私有范围与提交前检查表（F04.28）
 
-- 可分享（随仓库）：`samples/**` 原创定义/请求 JSON/PNG/README/checklist、`samples/projects/**`、`samples/final/**`、代码/测试/文档；许可证 `LICENSE`（AGPL-3.0）。候选源码归档经 `.gitattributes` 的 `AUDIT_2026-11-07/ export-ignore` 排除仓库内历史审计目录（该目录含本机路径引用，不入候选分发）。
-- 私有/不入库（`.gitignore`）：`game.ios`、`file0`、`undertale.ini`、`*.bak*`、`*.snap*`、`.deterline/`、`build/`、`cjk_work/`、`rooms_scan.json`、`assets/fonts/vendor/`、`.mimosa/`、`.v2c/`、`__pycache__/`、`AUDIT_2026-11-07/`（仓库内历史审计材料；`export-ignore` 不入候选归档）。
+- 可分享（随仓库）：`samples/**` 原创定义/请求 JSON/PNG/README/checklist、`samples/projects/**`、`samples/final/**`、代码/测试/文档；许可证 `LICENSE`（AGPL-3.0）。候选源码归档经 `.gitattributes` 的 `AUDIT_2026-11-07/** export-ignore` 排除仓库内历史审计目录（该目录含本机路径引用，不入候选分发）；仅 `AUDIT_2026-11-07/C3b-游戏内验证报告.md` 以 `-export-ignore` 例外保留（无本机用户名/Steam 路径），供既有 `tests/test_o2_step0.py` 读取。
+- 私有/不入库（`.gitignore`）：`game.ios`、`file0`、`undertale.ini`、`*.bak*`、`*.snap*`、`.deterline/`、`build/`、`cjk_work/`、`rooms_scan.json`、`assets/fonts/vendor/`、`.mimosa/`、`.v2c/`、`__pycache__/`、`AUDIT_2026-11-07/`（仓库内历史审计材料；除 `C3b-游戏内验证报告.md` 例外经 `export-ignore` 不入候选归档）。
 - 提交前/分享前检查：
 
 ```bash

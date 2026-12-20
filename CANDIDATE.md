@@ -22,7 +22,7 @@
 
 > 2026-12-19 复验修订：真实 Chrome 自动化 E2E 覆盖 `tab-visual`（281 检查）与 `tab-authoring`（342 检查）全部通过；修复页面加载时 `/favicon.ico` 404 的控制台资源报错（`index.html` 内联 data URI 图标 + 回归断言）。该批提交 `023c6c7` 及其候选归档保留于外层 24（历史）；`a825c5a` 保留于外层 23 记录。
 >
-> 2026-12-20 本地补充与交叉审核修复：完成所有无需人工参与的剩余本地项（真实 UTMT 沙箱多房/CJK 全链与 197 次调用明细、真实 Chrome 自动化对比度/焦点/ARIA/渲染与 AX 树/200% 缩放/窄屏复核、D04 实目录副本、F04 安装/迁移演练）。双席交叉审核 A/B 均 PASS-with-findings，findings 全部清偿：6 个可聚焦 `<pre>` 改用合法 `role="group"` + `aria-labelledby`（AX 树名称与可见标签一致）；隐藏 file input 包裹进 `label.file-button` 并以 `.file-button:focus-within` 显示焦点环（不再依赖 `:has()`）；错误项 `role` 由无效 `listitem` 改 `button`；`.gitattributes` 以 `export-ignore` 将历史 `AUDIT_2026-11-07/` 排除出候选归档；200% 缩放（640×450 CSS/DPR2）与 375/768/1280 无横向溢出、对比度 0 失败。人工/辅助技术、真实游戏内、跨平台/跨硬件仍为待验卡；详见外层 `AUDIT_2026-11-07/25-无人工本地复验补充-2026-12-20.md`（含复核修复记录）。
+> 2026-12-20 本地补充与交叉审核修复：完成所有无需人工参与的剩余本地项（真实 UTMT 沙箱多房/CJK 全链与 197 次调用明细、真实 Chrome 自动化对比度/焦点/ARIA/渲染与 AX 树/200% 缩放/窄屏复核、D04 实目录副本、F04 安装/迁移演练）。双席交叉审核 A/B 均 PASS-with-findings，findings 全部清偿：6 个可聚焦 `<pre>` 改用合法 `role="group"` + `aria-labelledby`（AX 树名称与可见标签一致）；隐藏 file input 包裹进 `label.file-button` 并以 `.file-button:focus-within` 显示焦点环（不再依赖 `:has()`）；错误项 `role` 由无效 `listitem` 改 `button`；`.gitattributes` 以 `AUDIT_2026-11-07/** export-ignore` 将历史 `AUDIT_2026-11-07/` 排除出候选归档（仅保留 `tests/test_o2_step0.py` 引用的 `C3b-游戏内验证报告.md`，`-export-ignore` 例外）；200% 缩放（640×450 CSS/DPR2）与 375/768/1280 无横向溢出、对比度 0 失败。人工/辅助技术、真实游戏内、跨平台/跨硬件仍为待验卡；详见外层 `AUDIT_2026-11-07/25-无人工本地复验补充-2026-12-20.md`（含复核修复记录）。
 
 ## 1. 入口选择（F04.21 / F04.23 / F04.34）
 
@@ -92,7 +92,7 @@
   - **D04 实目录副本 48/48**（`/tmp` 副本）：merge/源引用/局部校验/重复检测/diff/change_package/roundtrip/三输入/模板影响/未用素材/PNG/catalog/export/批量替换/模板影响全通过；目录 hash diff 与写盘回读一致、原目录 hash 不变、symlink 调用方读边界已记录；另 CLI 复核 catalog digest `42aa67f9…` 与 change_package `843b0b4b…`（证据 `d04_assets_hash_recheck.json`）。
   - **F04 安装/迁移本地演练**：install fake HOME 28/28（`--check` 只读 rc1、`--skill` 4 个 symlink 幂等、部分失败/中断修复、`--update`、`--env`、`--uninstall` 输入 `n` 保留假 UTMT 并幂等、重装）；migration `/tmp` 副本 22/22（v1/v2 plan 只读、v2 build/apply/undo 回基线 md5、recovery 0、venv 提示 CJK 依赖 OK 而基础解释器如实缺 numpy、requirements.txt 列出 Pillow+numpy、无 v1→v2 自动重写器）。D04/F04 证据运行于 `023c6c7` 运行时（`source_head_measured_on` 字段），`0fb8c4f`/复核修复未改对应运行时模块。
   - **真实 Chrome 自动化（Chrome 159 headless + Playwright）**：初始扫描 **41/41**（对比度 5 状态/68–603 节点 0 失败最低 4.52；Tab 停靠焦点环全部可见；31 房 route 渲染 3.6ms/点击 68.4ms；长文本 1.2ms；authoring merge 62.5ms；console/page error 0、无外部请求）。复核修复后 **AX 树/200% 缩放/窄屏 18/18**：6 个可聚焦 `<pre>` 的 AX 名称与可见标签逐字一致；全量 AX 树 155 个可聚焦节点 0 无名（修复前 `023c6c7` 复现：6 个 pre 全无名、隐藏 file input 焦点环不可见）；200% 缩放（640×450 CSS/DPR2）project/visual/authoring 对比度 0 失败、无横向溢出、25 个 Tab 停靠焦点环全部可见、file input 焦点环可见；375/768/1280 无横向溢出。
-  - **交叉审核修复（`0fb8c4f` 之后复核修复提交）**：6 个可聚焦 `<pre>` 改 `role="group"` + `aria-labelledby`（不再依赖 generic 上的 `aria-label`）；隐藏 file input 包入 `label.file-button` 并用 `.file-button:focus-within`（不依赖 `:has()`，兼容范围更广）；动态错误项 `role` 由无效 `listitem` 改 `button`；`.gitattributes` 以 `export-ignore` 将历史 `AUDIT_2026-11-07/` 排除出候选归档；`test_workbench`/`test_final_candidate` 断言加强（HTML 解析校验属性归属/完整 CSS 规则/11 项 required_files sha256+bytes/精确修复列表/export-ignore）。
+  - **交叉审核修复（`0fb8c4f` 之后复核修复提交）**：6 个可聚焦 `<pre>` 改 `role="group"` + `aria-labelledby`（不再依赖 generic 上的 `aria-label`）；隐藏 file input 包入 `label.file-button` 并用 `.file-button:focus-within`（不依赖 `:has()`，兼容范围更广）；动态错误项 `role` 由无效 `listitem` 改 `button`；`.gitattributes` 以 `AUDIT_2026-11-07/** export-ignore` 将历史 `AUDIT_2026-11-07/` 排除出候选归档（仅 `C3b-游戏内验证报告.md` 以 `-export-ignore` 例外保留供 `tests/test_o2_step0.py` 读取）；`test_workbench`/`test_final_candidate` 断言加强（HTML 解析校验属性归属/完整 CSS 规则/11 项 required_files sha256+bytes/精确修复列表/export-ignore 例外）。
 
 **F04.27 重放结论**：正常路线产物与既有 D04/22 实录的 schema/语义/确定性一致（输出字节哈希由当前版本固定）；异常路线均按预期 fail-closed、中文可定位、退出码与错误信封符合文档，无静默放行/假绿。`0fb8c4f` 干净归档无 vendor 时 1257 OK skipped=9（另 3 项因不入库 vendor 字体），复制 vendor 后 1257 OK skipped=6，均已实测并留证（外层 25），不是回归。
 
@@ -174,15 +174,15 @@
 ## 7. 可分享素材、私有数据与许可（F04.28）
 
 - **许可**：仓库代码/文档为 AGPL-3.0（根 `LICENSE`）；原创样例定义/JSON/PNG/哈希为合成原创，无第三方美术/字体/文本；`ROOMS_GUIDE` 等游戏名称参考属事实性索引，不含游戏资源字节。
-- **可分享范围（随仓库）**：`samples/**` 的原创 `defn_*.yaml`/`samples/authoring/requests/**`/`samples/visual/**`/`samples/perf/README`、`samples/projects/**` 定义与 README、代码/文档/测试。`samples/authoring` 的 PNG 是本地生成 1×1/2×2/1×2 纯色占位 base64；`tests/**` 只用 tempfile/合成夹具。候选源码归档经 `.gitattributes` 的 `AUDIT_2026-11-07/ export-ignore` 排除仓库内历史 `AUDIT_2026-11-07/` 目录（该目录为 2026-11-07 既有历史审计/探针材料，含本机路径与 Steam 默认路径引用，仅在外层审计仓库维护，不属于可分享候选内容）。
-- **私有/不随库（`.gitignore` 且不入候选分发）**：`game.ios`、`file0`、`undertale.ini`、`*.bak*`、`*.snap*`、`.deterline/`、`build/`、`cjk_work/`、`rooms_scan.json`、`.mimosa/`、`.v2c/`、`assets/fonts/vendor/`（OFL 字体需自行下载并核验 md5）、`__pycache__/`、`AUDIT_2026-11-07/`（仓库内历史审计材料；经 `.gitattributes` `export-ignore` 不进入候选归档）。候选文档/样例/测试输出不含本机用户名/绝对路径；`samples/authoring` 测试扫描样例 JSON、文档与错误输出禁止本机路径标记；仓库内历史 `AUDIT_2026-11-07/` 文本不在候选分发范围。
+- **可分享范围（随仓库）**：`samples/**` 的原创 `defn_*.yaml`/`samples/authoring/requests/**`/`samples/visual/**`/`samples/perf/README`、`samples/projects/**` 定义与 README、代码/文档/测试。`samples/authoring` 的 PNG 是本地生成 1×1/2×2/1×2 纯色占位 base64；`tests/**` 只用 tempfile/合成夹具。候选源码归档经 `.gitattributes` 的 `AUDIT_2026-11-07/** export-ignore` 排除仓库内历史 `AUDIT_2026-11-07/` 目录（该目录为 2026-11-07 既有历史审计/探针材料，含本机路径与 Steam 默认路径引用，仅在外层审计仓库维护，不属于可分享候选内容）；仅 `AUDIT_2026-11-07/C3b-游戏内验证报告.md`（无本机用户名/Steam 路径）以 `-export-ignore` 例外保留，供既有 `tests/test_o2_step0.py` 读取。
+- **私有/不随库（`.gitignore` 且不入候选分发）**：`game.ios`、`file0`、`undertale.ini`、`*.bak*`、`*.snap*`、`.deterline/`、`build/`、`cjk_work/`、`rooms_scan.json`、`.mimosa/`、`.v2c/`、`assets/fonts/vendor/`（OFL 字体需自行下载并核验 md5）、`__pycache__/`、`AUDIT_2026-11-07/`（仓库内历史审计材料；除 `C3b-游戏内验证报告.md` 外经 `.gitattributes` `export-ignore` 不进入候选归档）。候选文档/样例/测试输出不含本机用户名/绝对路径；`samples/authoring` 测试扫描样例 JSON、文档与错误输出禁止本机路径标记；仓库内历史 `AUDIT_2026-11-07/` 文本不在候选分发范围。
 - **指纹/核查命令**：`samples/final/manifest.json` 含关键可分享文件 sha256；§3 与 `samples/final/README.md` 提供 `git ls-files`/`git status`/`tools/gen_docs.py --check`/测试与 `md5 game.ios` 核查；`samples/final/README.md` §5 给出分享前检查表。
 
 ## 8. 选择候选、撤回与恢复（F04.16–F04.19 / F04.34）
 
 ### 8.1 选候选与代码撤回
 
-- 当前候选 = 本页所在提交（含 2026-12-20 双席交叉审核 findings 修复；提交链与 SHA/候选归档见外层 25）；历史冻结/上一批：`a825c5a`（外层 23）、`023c6c7`（外层 24 浏览器 E2E）、`0fb8c4f`（外层 25 初版；其候选归档因包含历史 `AUDIT_2026-11-07/` 目录已由复核修复归档替代并删除旧包）；更早基线：`38f72c9`（E03）、`0a14a8a`（D03）、`a2fcc06`（D02）、tag `v2.6.0-rc6`（旧 I 批次）。查看：`git log --oneline --decorate`、`git show <sha>`。
+- 当前候选 = 本页所在提交（含 2026-12-20 双席交叉审核 findings 修复；提交链与 SHA/候选归档见外层 25）；历史冻结/上一批：`a825c5a`（外层 23）、`023c6c7`（外层 24 浏览器 E2E）、`0fb8c4f`（外层 25 初版；其候选归档因包含历史 `AUDIT_2026-11-07/` 目录已由复核修复归档替代并删除旧包）；更早基线：`38f72c9`（E03）、`0a14a8a`（D03）、`a2fcc06`（D02）、tag `v2.6.0-rc6`（旧 I 批次）。查看：`git log --oneline --decorate`、`git show <sha>`。候选归档只保留 `.gitattributes` 例外的 `AUDIT_2026-11-07/C3b-游戏内验证报告.md`。
 - 回退代码（本地工作区）：单文件 `git checkout <候选或上一提交> -- <文件>`；整批 `git revert <候选提交>`（历史验证无冲突；按需先 `--no-commit` 审阅）；回退后重跑 `python3 tools/release_check.py --skip-tests` 与 `tools/gen_docs.py --check`。**不要移动已发布 tag**；发布新候选用新提交/新 tag。
 - 回退安装（本机 Agent Skill）：`python3 install.py --uninstall`（只删 Skill 链接与环境变量指向，不删仓库/作者数据）。
 
@@ -215,7 +215,7 @@
 - **D03**：独立预审 + 双席 A/B（A PASS-with-findings/B FAIL-with-findings）→ findings 全部清偿（`0a14a8a`）；按用户口径小阶段修复未二次审核；见 21 实录。
 - **D04**：双席 A PASS-with-findings、B FAIL-with-findings（P1-1 + 5 P2 + 5 P3）→ 全部清偿（`21ef1b1`）；主代理复跑全套 1253 + `release_check` 全量；见 22 实录 §3。
 - **F04**：本候选文档/清单/校验测试由主代理自验并在外层 23 留痕；未另行安排第三席审核（收尾文档/证据对账，不改变运行时代码）；已审代码/未重审修订位置以本页与 22 实录为准。
-- **2026-12-20 本地补充复验与双席交叉审核**：主代理先完成本地补充（真实 UTMT 沙箱增测、真实 Chrome a11y/渲染扫描、D04/F04 本地演练）并提交 `0fb8c4f`；随后按用户要求并发双席交叉审核（A 席：代码/测试/清单；B 席：证据/声明/卫生/完整性），两席均 **PASS-with-findings**（无 P0/P1；P2×8、P3×13 合并去重后共 15 项），全部 findings 已在复核修复提交清偿（6 pre 合法 role/aria-labelledby、file-button `:focus-within`、错误项 role、`.gitattributes export-ignore` 排除 `AUDIT_2026-11-07/`、200% 缩放与 AX 树 18/18、E03 197 调用全量归档与 source_head 标注、文档当前候选/数字口径修正、测试断言加强、证据 harness 与修复前复现归档）；主代理复跑全套 1257 + `release_check` + 干净归档后推送；证据与清偿逐条见外层 25 §7。
+- **2026-12-20 本地补充复验与双席交叉审核**：主代理先完成本地补充（真实 UTMT 沙箱增测、真实 Chrome a11y/渲染扫描、D04/F04 本地演练）并提交 `0fb8c4f`；随后按用户要求并发双席交叉审核（A 席：代码/测试/清单；B 席：证据/声明/卫生/完整性），两席均 **PASS-with-findings**（无 P0/P1；P2×8、P3×13 合并去重后共 15 项），全部 findings 已在复核修复提交清偿（6 pre 合法 role/aria-labelledby、file-button `:focus-within`、错误项 role、`.gitattributes export-ignore` 排除 `AUDIT_2026-11-07/**` 仅保留 `C3b-游戏内验证报告.md` 供既有测试、200% 缩放与 AX 树 18/18、E03 197 调用全量归档与 source_head 标注、文档当前候选/数字口径修正、测试断言加强、证据 harness 与修复前复现归档）；主代理复跑全套 1257 + `release_check` + 干净归档后推送；证据与清偿逐条见外层 25 §7。
 
 ### 10.2 前台/真人一页卡（未来实机窗口）
 
@@ -251,4 +251,4 @@
 ## 12. 最终交接（F04.37 / F04.38）
 
 - 新会话只需：本页 → `samples/final/README.md` → `19` 账本 / 22 实录 / 外层 23 最终报告 / 外层 24 浏览器 E2E / 外层 25 本地补充与复核修复实录；按 §3 复跑干净归档或仓库测试即可得出相同结论。
-- 候选冻结：本地候选 = 本提交 + `samples/final/manifest.json`（关键文件 sha256）+ 外层 23（历史冻结）/24（浏览器 E2E）/25（2026-12-20 无人工本地补充 + 双席复核修复）。本候选不发布到公共渠道、不修改真实 Steam/存档（遵循用户授权边界）；候选源码归档排除历史 `AUDIT_2026-11-07/` 目录（`.gitattributes` `export-ignore`）。
+- 候选冻结：本地候选 = 本提交 + `samples/final/manifest.json`（关键文件 sha256）+ 外层 23（历史冻结）/24（浏览器 E2E）/25（2026-12-20 无人工本地补充 + 双席复核修复）。本候选不发布到公共渠道、不修改真实 Steam/存档（遵循用户授权边界）；候选源码归档排除历史 `AUDIT_2026-11-07/**`（仅保留 `C3b-游戏内验证报告.md` 例外，`.gitattributes` `export-ignore`/`-export-ignore`）。
